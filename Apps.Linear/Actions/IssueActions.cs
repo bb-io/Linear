@@ -69,7 +69,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
                 ["teamId"] = input.TeamId.Trim(),
                 ["title"] = input.Title.Trim()
             }
-            .AddIfNotEmpty("description", input.Description)
+            .AddIfNotNull("description", string.IsNullOrWhiteSpace(input.Description) ? null : input.Description)
             .AddIfNotEmpty("projectId", input.ProjectId)
             .AddIfNotEmpty("parentId", input.ParentIssueId)
             .AddIfNotEmpty("labelIds", input.LabelIds)
@@ -114,12 +114,17 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
         InputValidator.ValidateDateRange(input.UpdatedAfter, input.UpdatedBefore, "Updated after", "Updated before");
         InputValidator.ValidatePositive(input.CreatedInLastHours, "Created in the last hours");
 
+        var createdFrom = GetCreatedFrom(input);
+        if (input.CreatedInLastHours.HasValue)
+            InputValidator.ValidateDateRange(createdFrom?.ToUtc(), input.CreatedBefore?.ToUtc(),
+                "Created in the last hours", "Created before");
+
         var filter = new Dictionary<string, object?>()
             .AddIdFilter("team", input.TeamId)
             .AddIdFilter("project", input.ProjectId)
             .AddIdFilter("parent", input.ParentIssueId)
             .AddIdFilter("assignee", input.AssigneeId)
-            .AddDateRangeFilter("createdAt", GetCreatedFrom(input), input.CreatedBefore)
+            .AddDateRangeFilter("createdAt", createdFrom, input.CreatedBefore)
             .AddDateRangeFilter("updatedAt", input.UpdatedAfter, input.UpdatedBefore);
 
         var statusIds = new Dictionary<string, object?>().AddIfNotEmpty("in", input.StatusIds);
@@ -147,7 +152,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
 
         var createdInLastHoursFrom = DateTime.UtcNow.AddHours(-input.CreatedInLastHours.Value);
 
-        return input.CreatedAfter is null || createdInLastHoursFrom > input.CreatedAfter.Value.ToUniversalTime()
+        return input.CreatedAfter is null || createdInLastHoursFrom > input.CreatedAfter.Value.ToUtc()
             ? createdInLastHoursFrom
             : input.CreatedAfter;
     }

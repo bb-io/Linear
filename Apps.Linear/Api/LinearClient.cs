@@ -67,7 +67,12 @@ public class LinearClient : BlackBirdRestClient
             var result = await ExecuteGraphQl<TResult>(query, pageVariables);
             var page = selectConnection(result);
             items.AddRange(page.Nodes);
-            cursor = page.PageInfo.HasNextPage ? page.PageInfo.EndCursor : null;
+
+            var nextCursor = page.PageInfo.HasNextPage ? page.PageInfo.EndCursor : null;
+            if (nextCursor is not null && nextCursor == cursor)
+                throw new PluginApplicationException("Linear returned the same page twice. Please try again later.");
+
+            cursor = nextCursor;
         }
         while (cursor is not null);
 

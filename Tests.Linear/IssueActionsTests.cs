@@ -107,6 +107,21 @@ public class IssueActionsTests : TestBase
     }
 
     [TestMethod]
+    public async Task SearchIssues_CreatedInLastHoursAfterCreatedBefore_ThrowsMisconfiguration()
+    {
+        var actions = new IssueActions(InvocationContext);
+
+        var exception = await Assert.ThrowsExceptionAsync<PluginMisconfigurationException>(() => actions.SearchIssues(
+            new SearchIssuesRequest
+            {
+                CreatedInLastHours = 1,
+                CreatedBefore = DateTime.UtcNow.AddDays(-1)
+            }));
+
+        Console.WriteLine(exception.Message);
+    }
+
+    [TestMethod]
     public async Task GetIssue_FirstFoundIssue_ReturnsIssue()
     {
         var actions = new IssueActions(InvocationContext);

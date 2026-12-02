@@ -33,7 +33,7 @@ Before you can connect you need to make sure that:
 - **Create issue** creates an issue in the selected team. **Team ID** and **Title** are required. Optionally set a Markdown description, project, parent issue, labels, assignee, due date, priority, cycle and status. When no status is set, the team's default status is used.
 - **Update issue** changes only the fields you fill in: status, assignee, due date, title, Markdown description, priority, parent issue, project or cycle. To remove a value, select the field in **Fields to clear** (assignee, due date, description, priority, parent issue, project or cycle). A field cannot have a new value and be cleared at the same time.
 
-Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` - Low.
+Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` - Low. In **Search issues**, priority `0` returns issues without a priority.
 
 ### Comments
 
