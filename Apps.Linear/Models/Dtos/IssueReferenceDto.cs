@@ -12,4 +12,10 @@ public class IssueReferenceDto
 
     [JsonProperty("title")]
     public string Title { get; set; } = string.Empty;
+
+    [JsonProperty("url")]
+    public string? Url { get; set; }
+
+    [JsonProperty("state")]
+    public WorkflowStateDto? State { get; set; }
 }

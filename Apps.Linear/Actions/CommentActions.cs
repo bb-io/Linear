@@ -29,7 +29,25 @@ public class CommentActions(InvocationContext invocationContext) : Invocable(inv
         }
         """;
 
-    [Action("Get comment", Description = "Get a comment with its Markdown body, issue, author and creation and update dates.")]
+    private const string CreateCommentMutation = $$"""
+        mutation($input: CommentCreateInput!) {
+            result: commentCreate(input: $input) { success comment { {{GraphQlFields.Comment}} } }
+        }
+        """;
+
+    private const string UpdateCommentMutation = $$"""
+        mutation($id: String!, $input: CommentUpdateInput!) {
+            result: commentUpdate(id: $id, input: $input) { success comment { {{GraphQlFields.Comment}} } }
+        }
+        """;
+
+    private const string DeleteCommentMutation = """
+        mutation($id: String!) {
+            result: commentDelete(id: $id) { success }
+        }
+        """;
+
+    [Action("Get comment",Description = "Get a comment with its Markdown body, issue, author and creation and update dates.")]
     public async Task<CommentResponse> GetComment([ActionParameter] CommentIdentifier input)
     {
         InputValidator.ValidateRequired(input.CommentId, "Comment ID");
@@ -64,6 +82,52 @@ public class CommentActions(InvocationContext invocationContext) : Invocable(inv
             Comments = result,
             TotalCount = result.Count
         };
+    }
+
+    [Action("Create comment", Description = "Add a Markdown comment to an issue and return the created comment.")]
+    public async Task<CommentResponse> CreateComment([ActionParameter] IssueIdentifier issue,
+        [ActionParameter] CommentBodyRequest input)
+    {
+        InputValidator.ValidateRequired(issue.IssueId, "Issue ID");
+        InputValidator.ValidateRequired(input.Body, "Body");
+
+        var variables = new
+        {
+            input = new { issueId = issue.IssueId.Trim(), body = input.Body }
+        };
+
+        var payload = await Client.ExecuteMutation<CommentPayloadDto>(CreateCommentMutation, variables,
+            "create the comment");
+
+        return new CommentResponse(payload.Comment);
+    }
+
+    [Action("Update comment", Description = "Replace the Markdown body of a comment.")]
+    public async Task<CommentResponse> UpdateComment([ActionParameter] CommentIdentifier comment,
+        [ActionParameter] CommentBodyRequest input)
+    {
+        InputValidator.ValidateRequired(comment.CommentId, "Comment ID");
+        InputValidator.ValidateRequired(input.Body, "Body");
+
+        var variables = new
+        {
+            id = comment.CommentId.Trim(),
+            input = new { body = input.Body }
+        };
+
+        var payload = await Client.ExecuteMutation<CommentPayloadDto>(UpdateCommentMutation, variables,
+            "update the comment");
+
+        return new CommentResponse(payload.Comment);
+    }
+
+    [Action("Delete comment", Description = "Delete a comment.")]
+    public async Task DeleteComment([ActionParameter] CommentIdentifier comment)
+    {
+        InputValidator.ValidateRequired(comment.CommentId, "Comment ID");
+
+        await Client.ExecuteMutation<MutationPayloadDto>(DeleteCommentMutation, new { id = comment.CommentId.Trim() },
+            "delete the comment");
     }
 
     private static Dictionary<string, object?> CreateSearchCommentsFilter(IssueIdentifier issue,

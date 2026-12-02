@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using Apps.Linear.Constants;
 using Apps.Linear.Models.Dtos;
 using Blackbird.Applications.Sdk.Common.Authentication;
@@ -15,6 +16,8 @@ public class LinearClient : BlackBirdRestClient
     private const string GraphQlEndpoint = "graphql";
     private const int PageSize = 50;
     private const int MaxErrorMessageLength = 300;
+
+    private static readonly HttpClient FileUploadClient = new() { Timeout = TimeSpan.FromMinutes(10) };
 
     public LinearClient(IEnumerable<AuthenticationCredentialsProvider> creds) : base(new RestClientOptions
     {
@@ -42,7 +45,13 @@ public class LinearClient : BlackBirdRestClient
         return response.Data.Result;
     }
 
-    public async Task<List<T>> Paginate<T>(string query, Dictionary<string, object?> variables)
+    public Task<List<T>> Paginate<T>(string query, Dictionary<string, object?> variables)
+    {
+        return Paginate<ConnectionDto<T>, T>(query, variables, x => x);
+    }
+
+    public async Task<List<T>> Paginate<TResult, T>(string query, Dictionary<string, object?> variables,
+        Func<TResult, ConnectionDto<T>> selectConnection)
     {
         var items = new List<T>();
         string? cursor = null;
@@ -55,13 +64,45 @@ public class LinearClient : BlackBirdRestClient
                 ["after"] = cursor
             };
 
-            var page = await ExecuteGraphQl<ConnectionDto<T>>(query, pageVariables);
+            var result = await ExecuteGraphQl<TResult>(query, pageVariables);
+            var page = selectConnection(result);
             items.AddRange(page.Nodes);
             cursor = page.PageInfo.HasNextPage ? page.PageInfo.EndCursor : null;
         }
         while (cursor is not null);
 
         return items;
+    }
+
+    public async Task<T> ExecuteMutation<T>(string mutation, object variables, string operation)
+        where T : MutationPayloadDto
+    {
+        var payload = await ExecuteGraphQl<T>(mutation, variables);
+
+        if (!payload.Success)
+            throw new PluginApplicationException($"Linear could not {operation}. Please try again later.");
+
+        return payload;
+    }
+
+    public static async Task UploadFileContent(UploadFileDto uploadFile, byte[] content, string contentType)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, uploadFile.UploadUrl);
+        request.Content = new ByteArrayContent(content);
+        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+        request.Headers.CacheControl = CacheControlHeaderValue.Parse("public, max-age=31536000");
+
+        foreach (var header in uploadFile.Headers)
+        {
+            if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value))
+                request.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
+
+        using var response = await FileUploadClient.SendAsync(request);
+
+        if (!response.IsSuccessStatusCode)
+            throw new PluginApplicationException(
+                $"Linear could not store the file (status code {(int)response.StatusCode}). Please try again later.");
     }
 
     protected override Exception ConfigureErrorException(RestResponse response)

@@ -1,4 +1,4 @@
-﻿using Apps.Linear.Handlers;
+using Apps.Linear.Handlers;
 using Apps.Linear.Models.Identifiers;
 using Blackbird.Applications.Sdk.Common.Dynamic;
 using Tests.Linear.Base;
@@ -118,5 +118,38 @@ public class HandlerTests : TestBase
 
         PrintDataHandlerResult(result);
         Assert.IsNotNull(result);
+    }
+
+    [TestMethod]
+    public async Task ProjectStatusDataHandler_ReturnsStatuses()
+    {
+        var handler = new ProjectStatusDataHandler(InvocationContext);
+
+        var result = await handler.GetDataAsync(new DataSourceContext(), CancellationToken.None);
+
+        PrintDataHandlerResult(result);
+        Assert.IsTrue(result.Any());
+    }
+
+    [TestMethod]
+    public async Task ProjectLabelDataHandler_ReturnsLabels()
+    {
+        var handler = new ProjectLabelDataHandler(InvocationContext);
+
+        var result = await handler.GetDataAsync(new DataSourceContext(), CancellationToken.None);
+
+        PrintDataHandlerResult(result);
+        Assert.IsNotNull(result);
+    }
+
+    [TestMethod]
+    public async Task LabelGroupDataHandler_ReturnsOnlyGroups()
+    {
+        var groups = await new LabelGroupDataHandler(InvocationContext).GetDataAsync(new DataSourceContext(), CancellationToken.None);
+        var labels = await new LabelDataHandler(InvocationContext).GetDataAsync(new DataSourceContext(), CancellationToken.None);
+
+        PrintDataHandlerResult(groups);
+        Assert.IsTrue(groups.Any());
+        Assert.IsFalse(groups.Select(x => x.Value).Intersect(labels.Select(x => x.Value)).Any());
     }
 }

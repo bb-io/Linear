@@ -9,7 +9,7 @@ public class CycleDataHandler(InvocationContext invocationContext)
 {
     private const string CyclesQuery = """
         query {
-            result: cycles(first: 100, filter: { isPast: { eq: false } }) { nodes { id number name team { id key name } } }
+            result: cycles(first: 100, orderBy: updatedAt) { nodes { id number name startsAt team { id key name } } }
         }
         """;
 
@@ -19,6 +19,7 @@ public class CycleDataHandler(InvocationContext invocationContext)
         var cycles = await Client.ExecuteGraphQl<ConnectionDto<CycleDto>>(CyclesQuery);
 
         return cycles.Nodes
+            .OrderByDescending(x => x.StartsAt)
             .Select(x => new DataSourceItem(x.Id, x.Team is null ? x.DisplayName : $"{x.DisplayName} ({x.Team.Name})"))
             .Where(x => string.IsNullOrWhiteSpace(context.SearchString)
                         || x.DisplayName.Contains(context.SearchString, StringComparison.OrdinalIgnoreCase));

@@ -12,4 +12,7 @@ public class LabelDto
 
     [JsonProperty("team")]
     public TeamDto? Team { get; set; }
+
+    [JsonProperty("parent")]
+    public LabelGroupDto? Parent { get; set; }
 }

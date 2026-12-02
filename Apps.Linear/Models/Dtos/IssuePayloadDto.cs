@@ -2,11 +2,8 @@ using Newtonsoft.Json;
 
 namespace Apps.Linear.Models.Dtos;
 
-public class IssuePayloadDto
+public class IssuePayloadDto : MutationPayloadDto
 {
-    [JsonProperty("success")]
-    public bool Success { get; set; }
-
     [JsonProperty("issue")]
-    public IssueDto? Issue { get; set; }
+    public IssueDto Issue { get; set; } = new();
 }

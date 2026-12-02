@@ -60,19 +60,19 @@ public class CommentActionsTests : TestBase
     public async Task GetComment_FirstFoundComment_ReturnsComment()
     {
         var actions = new CommentActions(InvocationContext);
-        var comments = await new CommentDataHandler(InvocationContext, new CommentIdentifier())
+        var issue = await CreateTestIssue();
+        await actions.CreateComment(new IssueIdentifier { IssueId = issue.IssueId },
+            new CommentBodyRequest { Body = "Comment to read" });
+        var comments = await new CommentDataHandler(InvocationContext, new CommentIdentifier { IssueId = issue.IssueId })
             .GetDataAsync(new DataSourceContext(), CancellationToken.None);
-
-        if (!comments.Any())
-            Assert.Inconclusive("The workspace has no comments to read.");
-
-        var commentId = comments.First().Value;
+        var commentId = comments.Single().Value;
 
         var result = await actions.GetComment(new CommentIdentifier { CommentId = commentId });
 
         PrintJsonResult(result);
         Assert.AreEqual(commentId, result.CommentId);
-        Assert.IsFalse(string.IsNullOrEmpty(result.IssueId));
+        Assert.AreEqual(issue.IssueId, result.IssueId);
+        Assert.AreEqual("Comment to read", result.Body);
     }
 
     [TestMethod]
@@ -91,5 +91,52 @@ public class CommentActionsTests : TestBase
         var issues = await new IssueDataHandler(InvocationContext).GetDataAsync(new DataSourceContext(), CancellationToken.None);
 
         return issues.First();
+    }
+
+    [TestMethod]
+    public async Task CreateUpdateDeleteComment_OnTestIssue_ManagesComment()
+    {
+        var actions = new CommentActions(InvocationContext);
+        var issue = await CreateTestIssue();
+
+        var created = await actions.CreateComment(new IssueIdentifier { IssueId = issue.IssueId },
+            new CommentBodyRequest { Body = "Created by **Blackbird** tests." });
+
+        PrintJsonResult(created);
+        Assert.AreEqual(issue.IssueId, created.IssueId);
+        Assert.AreEqual("Created by **Blackbird** tests.", created.Body);
+
+        var updated = await actions.UpdateComment(new CommentIdentifier { CommentId = created.CommentId },
+            new CommentBodyRequest { Body = "Updated by *Blackbird* tests." });
+
+        PrintJsonResult(updated);
+        Assert.AreEqual(created.CommentId, updated.CommentId);
+        Assert.AreEqual("Updated by *Blackbird* tests.", updated.Body);
+
+        await actions.DeleteComment(new CommentIdentifier { CommentId = created.CommentId });
+
+        var remaining = await actions.SearchComments(new IssueIdentifier { IssueId = issue.IssueId },
+            new SearchCommentsRequest());
+        Assert.IsFalse(remaining.Comments.Any(x => x.CommentId == created.CommentId));
+    }
+
+    [TestMethod]
+    public async Task CreateComment_EmptyBody_ThrowsMisconfiguration()
+    {
+        var actions = new CommentActions(InvocationContext);
+
+        await Assert.ThrowsExceptionAsync<PluginMisconfigurationException>(() => actions.CreateComment(
+            new IssueIdentifier { IssueId = "issue-1" }, new CommentBodyRequest { Body = " " }));
+    }
+
+    [TestMethod]
+    public async Task DeleteComment_UnknownComment_ThrowsMisconfiguration()
+    {
+        var actions = new CommentActions(InvocationContext);
+
+        var exception = await Assert.ThrowsExceptionAsync<PluginMisconfigurationException>(
+            () => actions.DeleteComment(new CommentIdentifier { CommentId = Guid.NewGuid().ToString() }));
+
+        Console.WriteLine(exception.Message);
     }
 }

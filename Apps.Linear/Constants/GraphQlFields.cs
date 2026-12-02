@@ -31,4 +31,65 @@ public static class GraphQlFields
         issue { id identifier title }
         user { id name email }
         """;
+
+    public const string Attachment = """
+        id
+        title
+        subtitle
+        url
+        sourceType
+        createdAt
+        updatedAt
+        issue { id identifier title }
+        creator { id name email }
+        """;
+
+    public const string RelatedIssue = """
+        id
+        identifier
+        title
+        url
+        state { id name }
+        """;
+
+    public const string Cycle = """
+        id
+        number
+        name
+        description
+        startsAt
+        endsAt
+        completedAt
+        isActive
+        isPast
+        isFuture
+        progress
+        team { id key name }
+        """;
+
+    public const string Project = """
+        id
+        name
+        description
+        url
+        status { id name type }
+        labels(first: 20) { nodes { id name } }
+        teams(first: 20) { nodes { id key name } }
+        lead { id name email }
+        members(first: 50) { nodes { id name email } }
+        startDate
+        targetDate
+        createdAt
+        updatedAt
+        """;
+
+    public const string User = """
+        id
+        name
+        displayName
+        email
+        active
+        admin
+        createdAt
+        """;
 }

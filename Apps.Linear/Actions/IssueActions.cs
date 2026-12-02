@@ -16,12 +16,6 @@ namespace Apps.Linear.Actions;
 [ActionList("Issues")]
 public class IssueActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
-    private const string GetIssueQuery = $$"""
-        query($id: String!) {
-            result: issue(id: $id) { {{GraphQlFields.Issue}} }
-        }
-        """;
-
     private const string SearchIssuesQuery = $$"""
         query($filter: IssueFilter, $first: Int, $after: String) {
             result: issues(filter: $filter, first: $first, after: $after) {
@@ -37,12 +31,6 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
         }
         """;
 
-    private const string UpdateIssueMutation = $$"""
-        mutation($id: String!, $input: IssueUpdateInput!) {
-            result: issueUpdate(id: $id, input: $input) { success issue { {{GraphQlFields.Issue}} } }
-        }
-        """;
-
     private const int NoPriority = 0;
 
     [Action("Get issue", Description = "Get an issue with its status, labels, parent, project, cycle, priority, due date, assignee and creator.")]
@@ -50,7 +38,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
     {
         InputValidator.ValidateRequired(input.IssueId, "Issue ID");
 
-        var issue = await Client.ExecuteGraphQl<IssueDto>(GetIssueQuery, new { id = input.IssueId.Trim() });
+        var issue = await Client.ExecuteGraphQl<IssueDto>(GraphQlOperations.GetIssue, new { id = input.IssueId.Trim() });
 
         return new IssueResponse(issue);
     }
@@ -91,9 +79,10 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
             .AddIfNotEmpty("cycleId", input.CycleId)
             .AddIfNotEmpty("stateId", input.StatusId);
 
-        var payload = await Client.ExecuteGraphQl<IssuePayloadDto>(CreateIssueMutation, new { input = issueInput });
+        var payload = await Client.ExecuteMutation<IssuePayloadDto>(CreateIssueMutation, new { input = issueInput },
+            "create the issue");
 
-        return CreateIssueResponse(payload, "create");
+        return new IssueResponse(payload.Issue);
     }
 
     [Action("Update issue", Description = "Update an issue's status, assignee, due date, title, Markdown description, priority, parent, project or cycle, or clear optional fields.")]
@@ -113,9 +102,10 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
             input = issueInput
         };
 
-        var payload = await Client.ExecuteGraphQl<IssuePayloadDto>(UpdateIssueMutation, variables);
+        var payload = await Client.ExecuteMutation<IssuePayloadDto>(GraphQlOperations.UpdateIssue, variables,
+            "update the issue");
 
-        return CreateIssueResponse(payload, "update");
+        return new IssueResponse(payload.Issue);
     }
 
     private static Dictionary<string, object?> CreateSearchIssuesFilter(SearchIssuesRequest input)
@@ -187,7 +177,12 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
             throw new PluginMisconfigurationException(
                 $"'{GetClearableFieldName(field)}' has a new value and is also selected in 'Fields to clear'. Please use only one of them.");
 
-        issueInput[field] = field == ClearableIssueFields.Priority ? NoPriority : null;
+        issueInput[field] = field switch
+        {
+            ClearableIssueFields.Priority => NoPriority,
+            ClearableIssueFields.Description => string.Empty,
+            _ => null
+        };
     }
 
     private static string GetClearableFieldName(string field)
@@ -195,13 +190,5 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
         return new ClearableIssueFieldDataHandler()
             .GetData()
             .FirstOrDefault(x => x.Value == field)?.DisplayName ?? field;
-    }
-
-    private static IssueResponse CreateIssueResponse(IssuePayloadDto payload, string operation)
-    {
-        if (!payload.Success || payload.Issue is null)
-            throw new PluginApplicationException($"Linear could not {operation} the issue. Please try again later.");
-
-        return new IssueResponse(payload.Issue);
     }
 }

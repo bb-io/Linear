@@ -171,7 +171,6 @@ public class IssueActionsTests : TestBase
     }
 
     [TestMethod]
-    [Ignore("Creates real data. Run manually against a disposable test workspace.")]
     public async Task CreateIssue_WithOptionalFields_ReturnsCreatedIssue()
     {
         var actions = new IssueActions(InvocationContext);
@@ -181,35 +180,53 @@ public class IssueActionsTests : TestBase
         var result = await actions.CreateIssue(new CreateIssueRequest
         {
             TeamId = teams.First().Value,
-            Title = "Blackbird test issue",
+            Title = TestIssueTitle,
             Description = "Created by the **Blackbird** Linear app tests.",
             LabelIds = [labels.First().Value],
             DueDate = DateTime.UtcNow.AddDays(7),
             Priority = "3"
         });
+        TrackCreatedIssue(result.IssueId);
 
         PrintJsonResult(result);
-        Assert.AreEqual("Blackbird test issue", result.Title);
+        Assert.AreEqual(TestIssueTitle, result.Title);
         Assert.AreEqual(3, result.Priority);
-        Assert.IsTrue(result.LabelIds.Any());
+        Assert.IsNotNull(result.DueDate);
+        Assert.AreEqual(labels.First().Value, result.LabelIds.Single());
     }
 
     [TestMethod]
-    [Ignore("Changes real data. Run manually against a disposable test workspace.")]
     public async Task UpdateIssue_ChangeAndClearFields_ReturnsUpdatedIssue()
     {
         var actions = new IssueActions(InvocationContext);
-        var issue = (await actions.SearchIssues(new SearchIssuesRequest { TitleContains = "Blackbird test issue" })).Issues.First();
+        var users = await new UserDataHandler(InvocationContext).GetDataAsync(new DataSourceContext(), CancellationToken.None);
+        var issue = await CreateTestIssue();
+
+        await actions.UpdateIssue(new IssueIdentifier { IssueId = issue.IssueId }, new UpdateIssueRequest
+        {
+            AssigneeId = users.First().Value,
+            DueDate = DateTime.UtcNow.AddDays(3),
+            Priority = "2",
+            Description = "Description to clear"
+        });
 
         var result = await actions.UpdateIssue(new IssueIdentifier { IssueId = issue.IssueId }, new UpdateIssueRequest
         {
-            Title = "Blackbird test issue updated",
-            FieldsToClear = [ClearableIssueFields.DueDate, ClearableIssueFields.Priority, ClearableIssueFields.Description]
+            Title = $"{TestIssueTitle} updated",
+            FieldsToClear =
+            [
+                ClearableIssueFields.DueDate,
+                ClearableIssueFields.Priority,
+                ClearableIssueFields.Description,
+                ClearableIssueFields.Assignee
+            ]
         });
 
         PrintJsonResult(result);
-        Assert.AreEqual("Blackbird test issue updated", result.Title);
+        Assert.AreEqual($"{TestIssueTitle} updated", result.Title);
         Assert.IsNull(result.DueDate);
         Assert.AreEqual(0, result.Priority);
+        Assert.IsNull(result.AssigneeId);
+        Assert.IsTrue(string.IsNullOrEmpty(result.Description));
     }
 }
