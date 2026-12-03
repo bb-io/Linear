@@ -1,0 +1,79 @@
+using Apps.Linear.Constants;
+using Apps.Linear.Models.Dtos;
+using Apps.Linear.Models.Identifiers;
+using Apps.Linear.Models.Requests;
+using Apps.Linear.Models.Responses;
+using Apps.Linear.Utils;
+using Blackbird.Applications.Sdk.Common;
+using Blackbird.Applications.Sdk.Common.Actions;
+using Blackbird.Applications.Sdk.Common.Exceptions;
+using Blackbird.Applications.Sdk.Common.Invocation;
+
+namespace Apps.Linear.Actions;
+
+[ActionList("Labels")]
+public class LabelActions(InvocationContext invocationContext) : Invocable(invocationContext)
+{
+    [Action("Add labels to issue", Description = "Add labels to an issue without removing its existing labels.")]
+    public Task<IssueResponse> AddLabelsToIssue([ActionParameter] IssueIdentifier issue,
+        [ActionParameter] IssueLabelsRequest input)
+    {
+        return ChangeIssueLabels(issue, input, "addedLabelIds", "add the labels to the issue");
+    }
+
+    [Action("Remove labels from issue", Description = "Remove labels from an issue and keep its other labels.")]
+    public Task<IssueResponse> RemoveLabelsFromIssue([ActionParameter] IssueIdentifier issue,
+        [ActionParameter] IssueLabelsRequest input)
+    {
+        return ChangeIssueLabels(issue, input, "removedLabelIds", "remove the labels from the issue");
+    }
+
+    [Action("Get issue labels in group", Description = "Get the labels of an issue that belong to a label group, for example Content Type.")]
+    public async Task<IssueLabelsResponse> GetIssueLabelsInGroup([ActionParameter] IssueIdentifier issue,
+        [ActionParameter] LabelGroupIdentifier group)
+    {
+        InputValidator.ValidateRequired(issue.IssueId, "Issue ID");
+        InputValidator.ValidateRequired(group.LabelGroupId, "Label group ID");
+
+        var variables = new Dictionary<string, object?>
+        {
+            ["id"] = issue.IssueId.Trim(),
+            ["filter"] = new { parent = new { id = new { eq = group.LabelGroupId.Trim() } } }
+        };
+
+        var labels = await Client.Paginate<NestedConnectionDto<LabelDto>, LabelDto>(GraphQlOperations.SearchIssueLabels, variables,
+            x => x.Connection);
+
+        return new()
+        {
+            Labels = labels.Select(x => new LabelResponse(x)).ToList(),
+            LabelNames = labels.Select(x => x.Name).ToList()
+        };
+    }
+
+    private async Task<IssueResponse> ChangeIssueLabels(IssueIdentifier issue, IssueLabelsRequest input,
+        string labelIdsField, string operation)
+    {
+        InputValidator.ValidateRequired(issue.IssueId, "Issue ID");
+
+        var labelIds = input.LabelIds?
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct()
+            .ToList() ?? [];
+
+        if (labelIds.Count == 0)
+            throw new PluginMisconfigurationException("Please select at least one label in 'Label IDs'.");
+
+        var variables = new
+        {
+            id = issue.IssueId.Trim(),
+            input = new Dictionary<string, object?> { [labelIdsField] = labelIds }
+        };
+
+        var payload = await Client.ExecuteMutation<IssuePayloadDto>(GraphQlOperations.UpdateIssue, variables,
+            operation);
+
+        return new IssueResponse(payload.Issue);
+    }
+}

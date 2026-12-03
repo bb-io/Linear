@@ -367,3 +367,6 @@ MigrationBackup/
 FodyWeavers.xsd
 
 */appsettings.json
+
+/Tests.Linear/appsettings.json
+/Tests.Linear/TestFiles/Output/
