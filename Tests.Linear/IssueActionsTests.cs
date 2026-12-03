@@ -21,7 +21,6 @@ public class IssueActionsTests : TestBase
 
         PrintJsonResult(result);
         Assert.IsTrue(result.Issues.Any());
-        Assert.AreEqual(result.Issues.Count, result.TotalCount);
         Assert.AreEqual(result.Issues.Count, result.Issues.Select(x => x.IssueId).Distinct().Count());
     }
 
@@ -90,7 +89,7 @@ public class IssueActionsTests : TestBase
 
         PrintJsonResult(result);
         Assert.IsNotNull(result.Issues);
-        Assert.AreEqual(0, result.TotalCount);
+        Assert.IsFalse(result.Issues.Any());
     }
 
     [TestMethod]

@@ -20,12 +20,6 @@ public class IssueWebhookList(InvocationContext invocationContext) : Invocable(i
     private const string StatusProperty = "stateId";
     private const string UpdatedAtProperty = "updatedAt";
 
-    private const string GetWorkflowStateQuery = """
-        query($id: String!) {
-            result: workflowState(id: $id) { id name }
-        }
-        """;
-
     [Webhook("On issue created", typeof(IssueWebhookHandler), Description = "Triggered when an issue is created, optionally only in a team or project or with specific labels.")]
     public async Task<WebhookResponse<IssueResponse>> OnIssueCreated(WebhookRequest webhookRequest,
         [WebhookParameter(true)] WebhookTeamInput team,
@@ -97,7 +91,7 @@ public class IssueWebhookList(InvocationContext invocationContext) : Invocable(i
         var issue = await GetIssue(data.Id);
         var previousStatus = string.IsNullOrWhiteSpace(previousStatusId)
             ? null
-            : await Client.ExecuteGraphQl<WorkflowStateDto>(GetWorkflowStateQuery, new { id = previousStatusId });
+            : await Client.ExecuteGraphQl<WorkflowStateDto>(GraphQlOperations.GetWorkflowState, new { id = previousStatusId });
 
         return Fire(new IssueStatusChangedResponse(issue, previousStatus));
     }

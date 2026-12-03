@@ -6,7 +6,4 @@ public class SearchUsersResponse
 {
     [Display("Users")]
     public List<UserResponse> Users { get; set; } = [];
-
-    [Display("Total count")]
-    public int TotalCount { get; set; }
 }

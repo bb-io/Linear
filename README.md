@@ -38,7 +38,7 @@ Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` 
 ### Comments
 
 - **Get comment** returns a comment's ID, Markdown body, issue ID and identifier, author ID, name and email, and creation and update dates. Select an **Issue ID** first to choose the comment from that issue's comments.
-- **Search comments** returns the comments on an issue, optionally filtered by text contains, author and creation date. Use **Sort order** (newest first by default) and **Limit** to control the result. To get the latest matching comment, keep the newest first order and set **Limit** to `1`.
+- **Search comments** returns the comments on an issue, including comments added inline on its description, optionally filtered by text contains, author and creation date. Use **Sort order** (newest first by default) and **Limit** to control the result. To get the latest matching comment, keep the newest first order and set **Limit** to `1`.
 - **Create comment** adds a Markdown comment to an issue and returns the created comment.
 - **Update comment** replaces the Markdown body of a comment.
 - **Delete comment** deletes a comment.

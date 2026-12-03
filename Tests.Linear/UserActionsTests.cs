@@ -20,7 +20,6 @@ public class UserActionsTests : TestBase
 
         PrintJsonResult(result);
         Assert.IsTrue(result.Users.Any());
-        Assert.AreEqual(result.Users.Count, result.TotalCount);
     }
 
     [TestMethod]

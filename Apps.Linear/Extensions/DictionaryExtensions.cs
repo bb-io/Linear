@@ -57,4 +57,20 @@ public static class DictionaryExtensions
 
         return filter;
     }
+
+    public static Dictionary<string, object?> AddIssueCommentsFilter(this Dictionary<string, object?> filter,
+        string? issueId)
+    {
+        if (string.IsNullOrWhiteSpace(issueId))
+            return filter;
+
+        var issueFilter = new { id = new { eq = issueId.Trim() } };
+        filter["or"] = new object[]
+        {
+            new { issue = issueFilter },
+            new { documentContent = new { issue = issueFilter } }
+        };
+
+        return filter;
+    }
 }

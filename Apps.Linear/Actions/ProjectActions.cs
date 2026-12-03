@@ -15,49 +15,19 @@ namespace Apps.Linear.Actions;
 [ActionList("Projects")]
 public class ProjectActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
-    private const string GetProjectQuery = $$"""
-        query($id: String!) {
-            result: project(id: $id) { {{GraphQlFields.Project}} }
-        }
-        """;
-
-    private const string ProjectIssuesQuery = $$"""
-        query($filter: IssueFilter, $first: Int, $after: String) {
-            result: issues(filter: $filter, first: $first, after: $after) {
-                nodes { {{GraphQlFields.Issue}} }
-                pageInfo { hasNextPage endCursor }
-            }
-        }
-        """;
-
-    private const string SearchProjectsQuery = $$"""
-        query($filter: ProjectFilter, $first: Int, $after: String) {
-            result: projects(filter: $filter, first: $first, after: $after) {
-                nodes { {{GraphQlFields.Project}} }
-                pageInfo { hasNextPage endCursor }
-            }
-        }
-        """;
-
-    private const string UpdateProjectMutation = $$"""
-        mutation($id: String!, $input: ProjectUpdateInput!) {
-            result: projectUpdate(id: $id, input: $input) { success project { {{GraphQlFields.Project}} } }
-        }
-        """;
-
     [Action("Get project", Description = "Get a project with its status, labels, teams, lead, members, start and target dates and associated issues.")]
     public async Task<GetProjectResponse> GetProject([ActionParameter] ProjectIdentifier input)
     {
         InputValidator.ValidateRequired(input.ProjectId, "Project ID");
 
         var projectId = input.ProjectId.Trim();
-        var project = await Client.ExecuteGraphQl<ProjectDetailsDto>(GetProjectQuery, new { id = projectId });
+        var project = await Client.ExecuteGraphQl<ProjectDetailsDto>(GraphQlOperations.GetProject, new { id = projectId });
 
         var issueVariables = new Dictionary<string, object?>
         {
             ["filter"] = new Dictionary<string, object?>().AddIdFilter("project", project.Id)
         };
-        var issues = await Client.Paginate<IssueDto>(ProjectIssuesQuery, issueVariables);
+        var issues = await Client.Paginate<IssueDto>(GraphQlOperations.SearchIssues, issueVariables);
 
         return new GetProjectResponse(project, issues);
     }
@@ -70,12 +40,11 @@ public class ProjectActions(InvocationContext invocationContext) : Invocable(inv
             "Target date before");
 
         var variables = new Dictionary<string, object?> { ["filter"] = CreateSearchProjectsFilter(input) };
-        var projects = await Client.Paginate<ProjectDetailsDto>(SearchProjectsQuery, variables);
+        var projects = await Client.Paginate<ProjectDetailsDto>(GraphQlOperations.SearchProjects, variables);
 
         return new()
         {
-            Projects = projects.Select(x => new ProjectResponse(x)).ToList(),
-            TotalCount = projects.Count
+            Projects = projects.Select(x => new ProjectResponse(x)).ToList()
         };
     }
 
@@ -103,7 +72,7 @@ public class ProjectActions(InvocationContext invocationContext) : Invocable(inv
             input = projectInput
         };
 
-        var payload = await Client.ExecuteMutation<ProjectPayloadDto>(UpdateProjectMutation, variables,
+        var payload = await Client.ExecuteMutation<ProjectPayloadDto>(GraphQlOperations.UpdateProject, variables,
             "update the project");
 
         return new ProjectResponse(payload.Project);

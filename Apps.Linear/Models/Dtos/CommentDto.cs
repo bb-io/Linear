@@ -19,6 +19,9 @@ public class CommentDto
     [JsonProperty("issue")]
     public IssueReferenceDto? Issue { get; set; }
 
+    [JsonProperty("documentContent")]
+    public DocumentContentDto? DocumentContent { get; set; }
+
     [JsonProperty("user")]
     public UserDto? User { get; set; }
 }

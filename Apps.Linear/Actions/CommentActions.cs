@@ -14,45 +14,12 @@ namespace Apps.Linear.Actions;
 [ActionList("Comments")]
 public class CommentActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
-    private const string GetCommentQuery = $$"""
-        query($id: String!) {
-            result: comment(id: $id) { {{GraphQlFields.Comment}} }
-        }
-        """;
-
-    private const string SearchCommentsQuery = $$"""
-        query($filter: CommentFilter, $first: Int, $after: String) {
-            result: comments(filter: $filter, first: $first, after: $after) {
-                nodes { {{GraphQlFields.Comment}} }
-                pageInfo { hasNextPage endCursor }
-            }
-        }
-        """;
-
-    private const string CreateCommentMutation = $$"""
-        mutation($input: CommentCreateInput!) {
-            result: commentCreate(input: $input) { success comment { {{GraphQlFields.Comment}} } }
-        }
-        """;
-
-    private const string UpdateCommentMutation = $$"""
-        mutation($id: String!, $input: CommentUpdateInput!) {
-            result: commentUpdate(id: $id, input: $input) { success comment { {{GraphQlFields.Comment}} } }
-        }
-        """;
-
-    private const string DeleteCommentMutation = """
-        mutation($id: String!) {
-            result: commentDelete(id: $id) { success }
-        }
-        """;
-
     [Action("Get comment",Description = "Get a comment with its Markdown body, issue, author and creation and update dates.")]
     public async Task<CommentResponse> GetComment([ActionParameter] CommentIdentifier input)
     {
         InputValidator.ValidateRequired(input.CommentId, "Comment ID");
 
-        var comment = await Client.ExecuteGraphQl<CommentDto>(GetCommentQuery, new { id = input.CommentId.Trim() });
+        var comment = await Client.ExecuteGraphQl<CommentDto>(GraphQlOperations.GetComment, new { id = input.CommentId.Trim() });
 
         return new CommentResponse(comment);
     }
@@ -66,7 +33,7 @@ public class CommentActions(InvocationContext invocationContext) : Invocable(inv
         InputValidator.ValidatePositive(input.Limit, "Limit");
 
         var variables = new Dictionary<string, object?> { ["filter"] = CreateSearchCommentsFilter(issue, input) };
-        var comments = await Client.Paginate<CommentDto>(SearchCommentsQuery, variables);
+        var comments = await Client.Paginate<CommentDto>(GraphQlOperations.SearchComments, variables);
 
         var sortedComments = input.SortOrder == SortOrders.OldestFirst
             ? comments.OrderBy(x => x.CreatedAt)
@@ -79,8 +46,7 @@ public class CommentActions(InvocationContext invocationContext) : Invocable(inv
 
         return new()
         {
-            Comments = result,
-            TotalCount = result.Count
+            Comments = result
         };
     }
 
@@ -96,7 +62,7 @@ public class CommentActions(InvocationContext invocationContext) : Invocable(inv
             input = new { issueId = issue.IssueId.Trim(), body = input.Body }
         };
 
-        var payload = await Client.ExecuteMutation<CommentPayloadDto>(CreateCommentMutation, variables,
+        var payload = await Client.ExecuteMutation<CommentPayloadDto>(GraphQlOperations.CreateComment, variables,
             "create the comment");
 
         return new CommentResponse(payload.Comment);
@@ -115,7 +81,7 @@ public class CommentActions(InvocationContext invocationContext) : Invocable(inv
             input = new { body = input.Body }
         };
 
-        var payload = await Client.ExecuteMutation<CommentPayloadDto>(UpdateCommentMutation, variables,
+        var payload = await Client.ExecuteMutation<CommentPayloadDto>(GraphQlOperations.UpdateComment, variables,
             "update the comment");
 
         return new CommentResponse(payload.Comment);
@@ -126,7 +92,7 @@ public class CommentActions(InvocationContext invocationContext) : Invocable(inv
     {
         InputValidator.ValidateRequired(comment.CommentId, "Comment ID");
 
-        await Client.ExecuteMutation<MutationPayloadDto>(DeleteCommentMutation, new { id = comment.CommentId.Trim() },
+        await Client.ExecuteMutation<MutationPayloadDto>(GraphQlOperations.DeleteComment, new { id = comment.CommentId.Trim() },
             "delete the comment");
     }
 
@@ -134,7 +100,7 @@ public class CommentActions(InvocationContext invocationContext) : Invocable(inv
         SearchCommentsRequest input)
     {
         var filter = new Dictionary<string, object?>()
-            .AddIdFilter("issue", issue.IssueId)
+            .AddIssueCommentsFilter(issue.IssueId)
             .AddIdFilter("user", input.AuthorId)
             .AddDateRangeFilter("createdAt", input.CreatedAfter, input.CreatedBefore);
 

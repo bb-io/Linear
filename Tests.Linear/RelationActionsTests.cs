@@ -64,7 +64,7 @@ public class RelationActionsTests : TestBase
 
         PrintJsonResult(related);
         Assert.AreEqual(relatedIssue.IssueId, related.RelatedIssues.Single().IssueId);
-        Assert.AreEqual(0, duplicates.TotalCount);
+        Assert.IsFalse(duplicates.RelatedIssues.Any());
     }
 
     [TestMethod]

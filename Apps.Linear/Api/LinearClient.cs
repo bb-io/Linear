@@ -13,8 +13,10 @@ namespace Apps.Linear.Api;
 
 public class LinearClient : BlackBirdRestClient
 {
+    public const int DefaultPageSize = 50;
+    public const int MaxPageSize = 250;
+
     private const string GraphQlEndpoint = "graphql";
-    private const int PageSize = 50;
     private const int MaxErrorMessageLength = 300;
 
     private static readonly HttpClient FileUploadClient = new() { Timeout = TimeSpan.FromMinutes(10) };
@@ -22,7 +24,7 @@ public class LinearClient : BlackBirdRestClient
     public LinearClient(IEnumerable<AuthenticationCredentialsProvider> creds) : base(new RestClientOptions
     {
         BaseUrl = new Uri("https://api.linear.app"),
-        Timeout = TimeSpan.FromSeconds(180)
+        Timeout = TimeSpan.FromMinutes(10)
     })
     {
         this.AddDefaultHeader("Authorization", creds.Get(CredsNames.ApiKey).Value.Trim());
@@ -45,13 +47,14 @@ public class LinearClient : BlackBirdRestClient
         return response.Data.Result;
     }
 
-    public Task<List<T>> Paginate<T>(string query, Dictionary<string, object?> variables)
+    public Task<List<T>> Paginate<T>(string query, Dictionary<string, object?> variables,
+        int pageSize = DefaultPageSize)
     {
-        return Paginate<ConnectionDto<T>, T>(query, variables, x => x);
+        return Paginate<ConnectionDto<T>, T>(query, variables, x => x, pageSize);
     }
 
     public async Task<List<T>> Paginate<TResult, T>(string query, Dictionary<string, object?> variables,
-        Func<TResult, ConnectionDto<T>> selectConnection)
+        Func<TResult, ConnectionDto<T>> selectConnection, int pageSize = DefaultPageSize)
     {
         var items = new List<T>();
         string? cursor = null;
@@ -60,7 +63,7 @@ public class LinearClient : BlackBirdRestClient
         {
             var pageVariables = new Dictionary<string, object?>(variables)
             {
-                ["first"] = PageSize,
+                ["first"] = pageSize,
                 ["after"] = cursor
             };
 

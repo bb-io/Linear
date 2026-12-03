@@ -20,32 +20,7 @@ public class AttachmentActions(InvocationContext invocationContext, IFileManagem
     : Invocable(invocationContext)
 {
     private const string DefaultContentType = "application/octet-stream";
-
-    private const string CreateAttachmentMutation = $$"""
-        mutation($input: AttachmentCreateInput!) {
-            result: attachmentCreate(input: $input) { success attachment { {{GraphQlFields.Attachment}} } }
-        }
-        """;
-
-    private const string SearchAttachmentsQuery = $$"""
-        query($id: String!, $filter: AttachmentFilter, $first: Int, $after: String) {
-            result: issue(id: $id) {
-                connection: attachments(filter: $filter, first: $first, after: $after) {
-                    nodes { {{GraphQlFields.Attachment}} }
-                    pageInfo { hasNextPage endCursor }
-                }
-            }
-        }
-        """;
-
-    private const string FileUploadMutation = """
-        mutation($contentType: String!, $filename: String!, $size: Int!) {
-            result: fileUpload(contentType: $contentType, filename: $filename, size: $size) {
-                success
-                uploadFile { uploadUrl assetUrl headers { key value } }
-            }
-        }
-        """;
+    private const int MaxParallelUploads = 4;
 
     [Action("Add link to issue", Description = "Attach an external link with a title and optional description to an issue.")]
     public async Task<AttachmentResponse> AddLinkToIssue([ActionParameter] IssueIdentifier issue,
@@ -84,12 +59,11 @@ public class AttachmentActions(InvocationContext invocationContext, IFileManagem
         };
 
         var attachments = await Client.Paginate<NestedConnectionDto<AttachmentDto>, AttachmentDto>(
-            SearchAttachmentsQuery, variables, x => x.Connection);
+            GraphQlOperations.SearchIssueAttachments, variables, x => x.Connection);
 
         return new()
         {
-            Attachments = attachments.Select(x => new AttachmentResponse(x)).ToList(),
-            TotalCount = attachments.Count
+            Attachments = attachments.Select(x => new AttachmentResponse(x)).ToList()
         };
     }
 
@@ -103,16 +77,29 @@ public class AttachmentActions(InvocationContext invocationContext, IFileManagem
         if (files.Count == 0)
             throw new PluginMisconfigurationException("Please add at least one file to 'Files'.");
 
-        var uploadedFiles = new List<UploadedFileResponse>();
-
-        foreach (var file in files)
-            uploadedFiles.Add(await UploadFile(issue.IssueId, file));
+        using var uploadSlots = new SemaphoreSlim(MaxParallelUploads);
+        var uploadedFiles = await Task.WhenAll(files.Select(file => UploadFileInSlot(issue.IssueId, file, uploadSlots)));
 
         return new()
         {
-            Files = uploadedFiles,
+            Files = uploadedFiles.ToList(),
             FileUrls = uploadedFiles.Select(x => x.Url).ToList()
         };
+    }
+
+    private async Task<UploadedFileResponse> UploadFileInSlot(string issueId, FileReference file,
+        SemaphoreSlim uploadSlots)
+    {
+        await uploadSlots.WaitAsync();
+
+        try
+        {
+            return await UploadFile(issueId, file);
+        }
+        finally
+        {
+            uploadSlots.Release();
+        }
     }
 
     private async Task<UploadedFileResponse> UploadFile(string issueId, FileReference file)
@@ -124,7 +111,7 @@ public class AttachmentActions(InvocationContext invocationContext, IFileManagem
         var content = await stream.GetByteData();
 
         var uploadVariables = new { contentType, filename = fileName, size = content.Length };
-        var uploadPayload = await Client.ExecuteMutation<UploadPayloadDto>(FileUploadMutation, uploadVariables,
+        var uploadPayload = await Client.ExecuteMutation<UploadPayloadDto>(GraphQlOperations.PrepareFileUpload, uploadVariables,
             $"prepare the upload of '{fileName}'");
 
         var uploadFile = uploadPayload.UploadFile
@@ -156,7 +143,7 @@ public class AttachmentActions(InvocationContext invocationContext, IFileManagem
         if (!string.IsNullOrWhiteSpace(description))
             attachmentInput["subtitle"] = description.Trim();
 
-        var payload = await Client.ExecuteMutation<AttachmentPayloadDto>(CreateAttachmentMutation,
+        var payload = await Client.ExecuteMutation<AttachmentPayloadDto>(GraphQlOperations.CreateAttachment,
             new { input = attachmentInput }, $"attach '{title}' to the issue");
 
         return payload.Attachment;

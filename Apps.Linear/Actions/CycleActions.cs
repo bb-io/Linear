@@ -15,21 +15,6 @@ namespace Apps.Linear.Actions;
 [ActionList("Cycles")]
 public class CycleActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
-    private const string GetCycleQuery = $$"""
-        query($id: String!) {
-            result: cycle(id: $id) { {{GraphQlFields.Cycle}} }
-        }
-        """;
-
-    private const string SearchCyclesQuery = $$"""
-        query($filter: CycleFilter, $first: Int, $after: String) {
-            result: cycles(filter: $filter, first: $first, after: $after) {
-                nodes { {{GraphQlFields.Cycle}} }
-                pageInfo { hasNextPage endCursor }
-            }
-        }
-        """;
-
     private static readonly Dictionary<string, string> TimingFilters = new()
     {
         [CycleTimings.Past] = "isPast",
@@ -42,7 +27,7 @@ public class CycleActions(InvocationContext invocationContext) : Invocable(invoc
     {
         InputValidator.ValidateRequired(input.CycleId, "Cycle ID");
 
-        var cycle = await Client.ExecuteGraphQl<CycleDto>(GetCycleQuery, new { id = input.CycleId.Trim() });
+        var cycle = await Client.ExecuteGraphQl<CycleDto>(GraphQlOperations.GetCycle, new { id = input.CycleId.Trim() });
 
         return new CycleResponse(cycle);
     }
@@ -79,8 +64,7 @@ public class CycleActions(InvocationContext invocationContext) : Invocable(invoc
 
         return new()
         {
-            Cycles = cycles.Select(x => new CycleResponse(x)).ToList(),
-            TotalCount = cycles.Count
+            Cycles = cycles.Select(x => new CycleResponse(x)).ToList()
         };
     }
 
@@ -125,7 +109,7 @@ public class CycleActions(InvocationContext invocationContext) : Invocable(invoc
     private async Task<List<CycleDto>> SearchCycles(Dictionary<string, object?> filter)
     {
         var variables = new Dictionary<string, object?> { ["filter"] = filter };
-        var cycles = await Client.Paginate<CycleDto>(SearchCyclesQuery, variables);
+        var cycles = await Client.Paginate<CycleDto>(GraphQlOperations.SearchCycles, variables);
 
         return cycles
             .OrderBy(x => x.StartsAt)

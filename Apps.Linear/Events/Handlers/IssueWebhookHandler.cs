@@ -1,3 +1,4 @@
+using Apps.Linear.Constants;
 using Apps.Linear.Api;
 using Apps.Linear.Events.Models;
 using Apps.Linear.Models.Dtos;
@@ -14,27 +15,6 @@ public class IssueWebhookHandler(InvocationContext invocationContext, [WebhookPa
     private const string PayloadUrlKey = "payloadUrl";
     private const string IssueResourceType = "Issue";
     private const string WebhookLabel = "Blackbird";
-
-    private const string CreateWebhookMutation = """
-        mutation($input: WebhookCreateInput!) {
-            result: webhookCreate(input: $input) { success webhook { id url enabled } }
-        }
-        """;
-
-    private const string DeleteWebhookMutation = """
-        mutation($id: String!) {
-            result: webhookDelete(id: $id) { success }
-        }
-        """;
-
-    private const string WebhooksQuery = """
-        query($first: Int, $after: String) {
-            result: webhooks(first: $first, after: $after) {
-                nodes { id url enabled }
-                pageInfo { hasNextPage endCursor }
-            }
-        }
-        """;
 
     public async Task SubscribeAsync(IEnumerable<AuthenticationCredentialsProvider> authenticationCredentialsProvider,
         Dictionary<string, string> values)
@@ -54,7 +34,7 @@ public class IssueWebhookHandler(InvocationContext invocationContext, [WebhookPa
         else
             webhookInput["teamId"] = input.TeamId.Trim();
 
-        await client.ExecuteMutation<WebhookPayloadDto>(CreateWebhookMutation, new { input = webhookInput },
+        await client.ExecuteMutation<WebhookPayloadDto>(GraphQlOperations.CreateWebhook, new { input = webhookInput },
             "create the webhook");
     }
 
@@ -67,7 +47,7 @@ public class IssueWebhookHandler(InvocationContext invocationContext, [WebhookPa
         if (webhook is null)
             return;
 
-        await client.ExecuteMutation<MutationPayloadDto>(DeleteWebhookMutation, new { id = webhook.Id },
+        await client.ExecuteMutation<MutationPayloadDto>(GraphQlOperations.DeleteWebhook, new { id = webhook.Id },
             "delete the webhook");
     }
 
@@ -104,7 +84,7 @@ public class IssueWebhookHandler(InvocationContext invocationContext, [WebhookPa
 
     private static async Task<WebhookDto?> FindWebhook(LinearClient client, string payloadUrl)
     {
-        var webhooks = await client.Paginate<WebhookDto>(WebhooksQuery, new Dictionary<string, object?>());
+        var webhooks = await client.Paginate<WebhookDto>(GraphQlOperations.SearchWebhooks, new Dictionary<string, object?>());
 
         return webhooks.FirstOrDefault(x => x.Url == payloadUrl);
     }

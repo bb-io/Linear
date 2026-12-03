@@ -16,21 +16,6 @@ namespace Apps.Linear.Actions;
 [ActionList("Issues")]
 public class IssueActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
-    private const string SearchIssuesQuery = $$"""
-        query($filter: IssueFilter, $first: Int, $after: String) {
-            result: issues(filter: $filter, first: $first, after: $after) {
-                nodes { {{GraphQlFields.Issue}} }
-                pageInfo { hasNextPage endCursor }
-            }
-        }
-        """;
-
-    private const string CreateIssueMutation = $$"""
-        mutation($input: IssueCreateInput!) {
-            result: issueCreate(input: $input) { success issue { {{GraphQlFields.Issue}} } }
-        }
-        """;
-
     private const int NoPriority = 0;
 
     [Action("Get issue", Description = "Get an issue with its status, labels, parent, project, cycle, priority, due date, assignee and creator.")]
@@ -49,12 +34,11 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
         var filter = CreateSearchIssuesFilter(input);
         var variables = new Dictionary<string, object?> { ["filter"] = filter };
 
-        var issues = await Client.Paginate<IssueDto>(SearchIssuesQuery, variables);
+        var issues = await Client.Paginate<IssueDto>(GraphQlOperations.SearchIssues, variables);
 
         return new()
         {
-            Issues = issues.Select(x => new IssueResponse(x)).ToList(),
-            TotalCount = issues.Count
+            Issues = issues.Select(x => new IssueResponse(x)).ToList()
         };
     }
 
@@ -79,7 +63,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
             .AddIfNotEmpty("cycleId", input.CycleId)
             .AddIfNotEmpty("stateId", input.StatusId);
 
-        var payload = await Client.ExecuteMutation<IssuePayloadDto>(CreateIssueMutation, new { input = issueInput },
+        var payload = await Client.ExecuteMutation<IssuePayloadDto>(GraphQlOperations.CreateIssue, new { input = issueInput },
             "create the issue");
 
         return new IssueResponse(payload.Issue);

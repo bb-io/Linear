@@ -15,42 +15,6 @@ namespace Apps.Linear.Actions;
 [ActionList("Relations")]
 public class RelationActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
-    private const string CreateRelationMutation = $$"""
-        mutation($input: IssueRelationCreateInput!) {
-            result: issueRelationCreate(input: $input) {
-                success
-                issueRelation {
-                    id
-                    type
-                    issue { {{GraphQlFields.RelatedIssue}} }
-                    relatedIssue { {{GraphQlFields.RelatedIssue}} }
-                }
-            }
-        }
-        """;
-
-    private const string OutgoingRelationsQuery = $$"""
-        query($id: String!, $first: Int, $after: String) {
-            result: issue(id: $id) {
-                connection: relations(first: $first, after: $after) {
-                    nodes { id type relatedIssue { {{GraphQlFields.RelatedIssue}} } }
-                    pageInfo { hasNextPage endCursor }
-                }
-            }
-        }
-        """;
-
-    private const string IncomingRelationsQuery = $$"""
-        query($id: String!, $first: Int, $after: String) {
-            result: issue(id: $id) {
-                connection: inverseRelations(first: $first, after: $after) {
-                    nodes { id type issue { {{GraphQlFields.RelatedIssue}} } }
-                    pageInfo { hasNextPage endCursor }
-                }
-            }
-        }
-        """;
-
     private static readonly Dictionary<string, string> IncomingRelationTypes = new()
     {
         [RelationTypes.Blocks] = RelationTypes.BlockedBy,
@@ -81,7 +45,7 @@ public class RelationActions(InvocationContext invocationContext) : Invocable(in
             relatedIssueId = isBlockedBy ? issueId : relatedIssueId
         };
 
-        var payload = await Client.ExecuteMutation<IssueRelationPayloadDto>(CreateRelationMutation,
+        var payload = await Client.ExecuteMutation<IssueRelationPayloadDto>(GraphQlOperations.CreateIssueRelation,
             new { input = relationInput }, "create the issue relation");
 
         var relation = payload.IssueRelation;
@@ -108,9 +72,9 @@ public class RelationActions(InvocationContext invocationContext) : Invocable(in
         var variables = new Dictionary<string, object?> { ["id"] = issue.IssueId.Trim() };
 
         var outgoingRelations = await Client.Paginate<NestedConnectionDto<IssueRelationDto>, IssueRelationDto>(
-            OutgoingRelationsQuery, variables, x => x.Connection);
+            GraphQlOperations.SearchOutgoingIssueRelations, variables, x => x.Connection);
         var incomingRelations = await Client.Paginate<NestedConnectionDto<IssueRelationDto>, IssueRelationDto>(
-            IncomingRelationsQuery, variables, x => x.Connection);
+            GraphQlOperations.SearchIncomingIssueRelations, variables, x => x.Connection);
 
         var relatedIssues = outgoingRelations
             .Select(x => CreateRelatedIssue(x, x.RelatedIssue, x.Type, RelationDirections.Outgoing))
@@ -122,8 +86,7 @@ public class RelationActions(InvocationContext invocationContext) : Invocable(in
 
         return new()
         {
-            RelatedIssues = relatedIssues,
-            TotalCount = relatedIssues.Count
+            RelatedIssues = relatedIssues
         };
     }
 

@@ -39,7 +39,7 @@ public class AttachmentActionsTests : TestBase
         PrintJsonResult(byTitle);
         Assert.IsTrue(byTitle.Attachments.Any(x => x.AttachmentId == link.AttachmentId));
         Assert.IsTrue(byUrl.Attachments.Any(x => x.AttachmentId == link.AttachmentId));
-        Assert.AreEqual(0, noMatch.TotalCount);
+        Assert.IsFalse(noMatch.Attachments.Any());
     }
 
     [TestMethod]
@@ -73,6 +73,28 @@ public class AttachmentActionsTests : TestBase
 
         var attachments = await actions.SearchIssueAttachments(issueIdentifier, new SearchAttachmentsRequest());
         Assert.IsTrue(attachments.Attachments.Any(x => x.AttachmentId == file.AttachmentId && x.Url == file.Url));
+    }
+
+    [TestMethod]
+    public async Task UploadFilesToIssue_SeveralFiles_AttachesAllInInputOrder()
+    {
+        var actions = new AttachmentActions(InvocationContext, FileManager);
+        var issue = await CreateTestIssue();
+        var issueIdentifier = new IssueIdentifier { IssueId = issue.IssueId };
+        string[] fileNames = ["linear-upload-test.txt", "linear-upload-test-2.txt"];
+
+        var result = await actions.UploadFilesToIssue(issueIdentifier, new UploadFilesRequest
+        {
+            Files = fileNames.Select(x => new FileReference { Name = x, ContentType = "text/plain" }).ToList()
+        });
+
+        PrintJsonResult(result);
+        CollectionAssert.AreEqual(fileNames, result.Files.Select(x => x.FileName).ToList());
+        Assert.AreEqual(2, result.Files.Select(x => x.AttachmentId).Distinct().Count());
+
+        var attachments = await actions.SearchIssueAttachments(issueIdentifier, new SearchAttachmentsRequest());
+        CollectionAssert.IsSubsetOf(result.Files.Select(x => x.AttachmentId).ToList(),
+            attachments.Attachments.Select(x => x.AttachmentId).ToList());
     }
 
     [TestMethod]

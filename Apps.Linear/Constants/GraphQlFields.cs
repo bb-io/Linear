@@ -29,7 +29,15 @@ public static class GraphQlFields
         createdAt
         updatedAt
         issue { id identifier title }
+        documentContent { issue { id identifier title } }
         user { id name email }
+        """;
+
+    public const string Label = """
+        id
+        name
+        team { id key name }
+        parent { id name }
         """;
 
     public const string Attachment = """

@@ -14,17 +14,6 @@ namespace Apps.Linear.Actions;
 [ActionList("Labels")]
 public class LabelActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
-    private const string IssueLabelsQuery = """
-        query($id: String!, $filter: IssueLabelFilter, $first: Int, $after: String) {
-            result: issue(id: $id) {
-                connection: labels(filter: $filter, first: $first, after: $after) {
-                    nodes { id name parent { id name } }
-                    pageInfo { hasNextPage endCursor }
-                }
-            }
-        }
-        """;
-
     [Action("Add labels to issue", Description = "Add labels to an issue without removing its existing labels.")]
     public Task<IssueResponse> AddLabelsToIssue([ActionParameter] IssueIdentifier issue,
         [ActionParameter] IssueLabelsRequest input)
@@ -52,14 +41,13 @@ public class LabelActions(InvocationContext invocationContext) : Invocable(invoc
             ["filter"] = new { parent = new { id = new { eq = group.LabelGroupId.Trim() } } }
         };
 
-        var labels = await Client.Paginate<NestedConnectionDto<LabelDto>, LabelDto>(IssueLabelsQuery, variables,
+        var labels = await Client.Paginate<NestedConnectionDto<LabelDto>, LabelDto>(GraphQlOperations.SearchIssueLabels, variables,
             x => x.Connection);
 
         return new()
         {
             Labels = labels.Select(x => new LabelResponse(x)).ToList(),
-            LabelNames = labels.Select(x => x.Name).ToList(),
-            TotalCount = labels.Count
+            LabelNames = labels.Select(x => x.Name).ToList()
         };
     }
 

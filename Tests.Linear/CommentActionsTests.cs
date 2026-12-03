@@ -121,6 +121,29 @@ public class CommentActionsTests : TestBase
     }
 
     [TestMethod]
+    public async Task SearchComments_InlineCommentOnDescription_IsReturnedWithIssue()
+    {
+        var actions = new CommentActions(InvocationContext);
+        var issue = await CreateTestIssue();
+        var inlineCommentId = await CreateInlineDescriptionComment(issue.IssueId, "Inline note from tests");
+
+        var byId = await actions.SearchComments(new IssueIdentifier { IssueId = issue.IssueId },
+            new SearchCommentsRequest { TextContains = "inline note" });
+        var byIdentifier = await actions.SearchComments(new IssueIdentifier { IssueId = issue.Identifier },
+            new SearchCommentsRequest());
+        var pickerItems = await new CommentDataHandler(InvocationContext, new CommentIdentifier { IssueId = issue.IssueId })
+            .GetDataAsync(new DataSourceContext(), CancellationToken.None);
+
+        PrintJsonResult(byId);
+        var comment = byId.Comments.Single();
+        Assert.AreEqual(inlineCommentId, comment.CommentId);
+        Assert.AreEqual(issue.IssueId, comment.IssueId);
+        Assert.AreEqual(issue.Identifier, comment.IssueIdentifier);
+        Assert.AreEqual(inlineCommentId, byIdentifier.Comments.Single().CommentId);
+        Assert.IsTrue(pickerItems.Single().DisplayName.StartsWith($"{issue.Identifier}: "));
+    }
+
+    [TestMethod]
     public async Task CreateComment_EmptyBody_ThrowsMisconfiguration()
     {
         var actions = new CommentActions(InvocationContext);

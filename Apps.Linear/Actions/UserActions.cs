@@ -14,38 +14,12 @@ namespace Apps.Linear.Actions;
 [ActionList("Users")]
 public class UserActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
-    private const string GetUserQuery = $$"""
-        query($id: String!) {
-            result: user(id: $id) { {{GraphQlFields.User}} }
-        }
-        """;
-
-    private const string SearchUsersQuery = $$"""
-        query($filter: UserFilter, $includeDisabled: Boolean, $first: Int, $after: String) {
-            result: users(filter: $filter, includeDisabled: $includeDisabled, first: $first, after: $after) {
-                nodes { {{GraphQlFields.User}} }
-                pageInfo { hasNextPage endCursor }
-            }
-        }
-        """;
-
-    private const string SearchTeamMembersQuery = $$"""
-        query($teamId: String!, $filter: UserFilter, $includeDisabled: Boolean, $first: Int, $after: String) {
-            result: team(id: $teamId) {
-                connection: members(filter: $filter, includeDisabled: $includeDisabled, first: $first, after: $after) {
-                    nodes { {{GraphQlFields.User}} }
-                    pageInfo { hasNextPage endCursor }
-                }
-            }
-        }
-        """;
-
     [Action("Get user", Description = "Get a user with their name, display name, email and whether they are active.")]
     public async Task<UserResponse> GetUser([ActionParameter] UserIdentifier input)
     {
         InputValidator.ValidateRequired(input.UserId, "User ID");
 
-        var user = await Client.ExecuteGraphQl<UserDetailsDto>(GetUserQuery, new { id = input.UserId.Trim() });
+        var user = await Client.ExecuteGraphQl<UserDetailsDto>(GraphQlOperations.GetUser, new { id = input.UserId.Trim() });
 
         return new UserResponse(user);
     }
@@ -98,8 +72,7 @@ public class UserActions(InvocationContext invocationContext) : Invocable(invoca
 
         return new()
         {
-            Users = users.Select(x => new UserResponse(x)).ToList(),
-            TotalCount = users.Count
+            Users = users.Select(x => new UserResponse(x)).ToList()
         };
     }
 
@@ -113,11 +86,11 @@ public class UserActions(InvocationContext invocationContext) : Invocable(invoca
         };
 
         if (string.IsNullOrWhiteSpace(teamId))
-            return Client.Paginate<UserDetailsDto>(SearchUsersQuery, variables);
+            return Client.Paginate<UserDetailsDto>(GraphQlOperations.SearchUsers, variables);
 
         variables["teamId"] = teamId.Trim();
 
-        return Client.Paginate<NestedConnectionDto<UserDetailsDto>, UserDetailsDto>(SearchTeamMembersQuery,
+        return Client.Paginate<NestedConnectionDto<UserDetailsDto>, UserDetailsDto>(GraphQlOperations.SearchTeamMembers,
             variables, x => x.Connection);
     }
 }

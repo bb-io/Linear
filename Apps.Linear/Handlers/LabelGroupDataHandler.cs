@@ -1,3 +1,5 @@
+using Apps.Linear.Api;
+using Apps.Linear.Constants;
 using Apps.Linear.Models.Dtos;
 using Blackbird.Applications.Sdk.Common.Dynamic;
 using Blackbird.Applications.Sdk.Common.Invocation;
@@ -7,12 +9,6 @@ namespace Apps.Linear.Handlers;
 public class LabelGroupDataHandler(InvocationContext invocationContext)
     : Invocable(invocationContext), IAsyncDataSourceItemHandler
 {
-    private const string LabelGroupsQuery = """
-        query($filter: IssueLabelFilter) {
-            result: issueLabels(first: 100, filter: $filter) { nodes { id name team { id key name } } }
-        }
-        """;
-
     public async Task<IEnumerable<DataSourceItem>> GetDataAsync(DataSourceContext context,
         CancellationToken cancellationToken)
     {
@@ -21,9 +17,10 @@ public class LabelGroupDataHandler(InvocationContext invocationContext)
         if (!string.IsNullOrWhiteSpace(context.SearchString))
             filter["name"] = new { containsIgnoreCase = context.SearchString };
 
-        var groups = await Client.ExecuteGraphQl<ConnectionDto<LabelDto>>(LabelGroupsQuery, new { filter });
+        var groups = await Client.Paginate<LabelDto>(GraphQlOperations.SearchLabels,
+            new Dictionary<string, object?> { ["filter"] = filter }, LinearClient.MaxPageSize);
 
-        return groups.Nodes
+        return groups
             .OrderBy(x => x.Name)
             .Select(x => new DataSourceItem(x.Id, x.Team is null ? x.Name : $"{x.Name} ({x.Team.Name})"));
     }

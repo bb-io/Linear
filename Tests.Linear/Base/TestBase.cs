@@ -2,6 +2,7 @@
 using Apps.Linear.Api;
 using Apps.Linear.Handlers;
 using Apps.Linear.Models.Dtos;
+using Apps.Linear.Models.Identifiers;
 using Apps.Linear.Models.Requests;
 using Apps.Linear.Models.Responses;
 using Blackbird.Applications.Sdk.Common.Authentication;
@@ -9,6 +10,7 @@ using Blackbird.Applications.Sdk.Common.Dynamic;
 using Blackbird.Applications.Sdk.Common.Invocation;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Tests.Linear.Base;
 
@@ -19,6 +21,18 @@ public class TestBase
     private const string DeleteIssueMutation = """
         mutation($id: String!) {
             result: issueDelete(id: $id) { success }
+        }
+        """;
+
+    private const string IssueDocumentContentQuery = """
+        query($id: String!) {
+            result: issue(id: $id) { documentContent { id } }
+        }
+        """;
+
+    private const string CreateInlineCommentMutation = """
+        mutation($input: CommentCreateInput!) {
+            result: commentCreate(input: $input) { success comment { id } }
         }
         """;
 
@@ -72,6 +86,25 @@ public class TestBase
         createdIssueIds.Add(issue.IssueId);
 
         return issue;
+    }
+
+    protected async Task<string> CreateInlineDescriptionComment(string issueId, string body)
+    {
+        const string quotedText = "inline comment target";
+        var client = new LinearClient(Creds);
+
+        await new IssueActions(InvocationContext).UpdateIssue(new IssueIdentifier { IssueId = issueId },
+            new UpdateIssueRequest { Description = $"Description with an {quotedText}." });
+
+        var issue = await client.ExecuteGraphQl<JObject>(IssueDocumentContentQuery, new { id = issueId });
+        var documentContentId = issue["documentContent"]!["id"]!.ToString();
+
+        var comment = await client.ExecuteGraphQl<JObject>(CreateInlineCommentMutation, new
+        {
+            input = new { documentContentId, body, quotedText }
+        });
+
+        return comment["comment"]!["id"]!.ToString();
     }
 
     protected void TrackCreatedIssue(string issueId)

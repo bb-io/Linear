@@ -1,3 +1,5 @@
+using Apps.Linear.Api;
+using Apps.Linear.Constants;
 using Apps.Linear.Models.Dtos;
 using Blackbird.Applications.Sdk.Common.Dynamic;
 using Blackbird.Applications.Sdk.Common.Invocation;
@@ -7,12 +9,6 @@ namespace Apps.Linear.Handlers;
 public class UserDataHandler(InvocationContext invocationContext)
     : Invocable(invocationContext), IAsyncDataSourceItemHandler
 {
-    private const string UsersQuery = """
-        query($filter: UserFilter) {
-            result: users(first: 50, filter: $filter) { nodes { id name email } }
-        }
-        """;
-
     public async Task<IEnumerable<DataSourceItem>> GetDataAsync(DataSourceContext context,
         CancellationToken cancellationToken)
     {
@@ -27,8 +23,10 @@ public class UserDataHandler(InvocationContext invocationContext)
                 }
             };
 
-        var users = await Client.ExecuteGraphQl<ConnectionDto<UserDto>>(UsersQuery, new { filter });
+        var users = await Client.Paginate<UserDetailsDto>(GraphQlOperations.SearchUsers,
+            new Dictionary<string, object?> { ["filter"] = filter }, LinearClient.MaxPageSize);
 
-        return users.Nodes.Select(x => new DataSourceItem(x.Id, x.Email is null ? x.Name : $"{x.Name} ({x.Email})"));
+        return users.Select(x =>
+            new DataSourceItem(x.Id, string.IsNullOrEmpty(x.Email) ? x.Name : $"{x.Name} ({x.Email})"));
     }
 }

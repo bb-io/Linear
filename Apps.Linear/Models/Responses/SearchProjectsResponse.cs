@@ -6,7 +6,4 @@ public class SearchProjectsResponse
 {
     [Display("Projects")]
     public List<ProjectResponse> Projects { get; set; } = [];
-
-    [Display("Total count")]
-    public int TotalCount { get; set; }
 }

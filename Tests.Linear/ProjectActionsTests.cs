@@ -20,7 +20,6 @@ public class ProjectActionsTests : TestBase
 
         PrintJsonResult(result);
         Assert.IsTrue(result.Projects.Any());
-        Assert.AreEqual(result.Projects.Count, result.TotalCount);
     }
 
     [TestMethod]
@@ -54,7 +53,7 @@ public class ProjectActionsTests : TestBase
             TargetDateBefore = DateTime.UtcNow.AddYears(1)
         });
 
-        Assert.AreEqual(0, result.TotalCount);
+        Assert.IsFalse(result.Projects.Any());
     }
 
     [TestMethod]

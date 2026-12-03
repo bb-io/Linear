@@ -9,7 +9,4 @@ public class IssueLabelsResponse
 
     [Display("Label names")]
     public List<string> LabelNames { get; set; } = [];
-
-    [Display("Total count")]
-    public int TotalCount { get; set; }
 }

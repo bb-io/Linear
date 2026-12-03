@@ -13,8 +13,9 @@ public class CommentResponse
     {
         CommentId = comment.Id;
         Body = comment.Body;
-        IssueId = comment.Issue?.Id;
-        IssueIdentifier = comment.Issue?.Identifier;
+        var issue = comment.Issue ?? comment.DocumentContent?.Issue;
+        IssueId = issue?.Id;
+        IssueIdentifier = issue?.Identifier;
         AuthorId = comment.User?.Id;
         AuthorName = comment.User?.Name;
         AuthorEmail = comment.User?.Email;
