@@ -21,10 +21,4 @@
     <ProjectReference Include="..\Apps.Linear\Apps.Linear.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Update="appsettings.json">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
-
 </Project>
