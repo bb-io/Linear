@@ -15,6 +15,56 @@ namespace Apps.Linear.Actions;
 [ActionList("Projects")]
 public class ProjectActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
+    [Action("Create project update", Description = "Publishes a new project update in Linear with Markdown content.")]
+    public async Task<ProjectUpdateResponse> CreateProjectUpdate([ActionParameter] ProjectIdentifier project,
+        [ActionParameter] ProjectUpdateBodyRequest input)
+    {
+        InputValidator.ValidateRequired(project.ProjectId, "Project ID");
+        InputValidator.ValidateRequired(input.Body, "Body");
+
+        if (!string.IsNullOrWhiteSpace(input.Health) && input.Health.Trim() is not ("onTrack" or "atRisk" or "offTrack"))
+            throw new PluginMisconfigurationException("'Health' must be one of: onTrack, atRisk or offTrack.");
+
+        var currentProject = await Client.ExecuteGraphQl<ProjectDetailsDto>(GraphQlOperations.GetProjectHealth,
+            new { id = project.ProjectId.Trim() });
+
+        if (currentProject is null)
+            throw new PluginMisconfigurationException("The project was not found. Please check 'Project ID'.");
+
+        // Preserve reported health when no value is supplied; otherwise let Linear apply its native default.
+        var health = string.IsNullOrWhiteSpace(input.Health) ? currentProject.Health : input.Health;
+        var updateInput = new Dictionary<string, object?>
+        {
+            ["projectId"] = currentProject.Id,
+            ["body"] = input.Body,
+            ["isDiffHidden"] = true
+        }.AddIfNotEmpty("health", health);
+
+        var payload = await Client.ExecuteMutation<ProjectUpdatePayloadDto>(GraphQlOperations.CreateProjectUpdate,
+            new { input = updateInput }, "create the project update");
+
+        return new ProjectUpdateResponse(payload.ProjectUpdate);
+    }
+
+    [Action("Update project update", Description = "Edits an existing project update's Markdown content and optionally its health.")]
+    public async Task<ProjectUpdateResponse> UpdateProjectUpdate([ActionParameter] ProjectUpdateIdentifier update,
+        [ActionParameter] UpdateProjectUpdateRequest input)
+    {
+        InputValidator.ValidateRequired(update.UpdateId, "Update ID");
+        InputValidator.ValidateRequired(input.Body, "Body");
+
+        if (!string.IsNullOrWhiteSpace(input.Health) && input.Health.Trim() is not ("onTrack" or "atRisk" or "offTrack"))
+            throw new PluginMisconfigurationException("'Health' must be one of: onTrack, atRisk or offTrack.");
+
+        var updateInput = new Dictionary<string, object?> { ["body"] = input.Body }
+            .AddIfNotEmpty("health", input.Health);
+
+        var payload = await Client.ExecuteMutation<ProjectUpdatePayloadDto>(GraphQlOperations.UpdateProjectUpdate,
+            new { id = update.UpdateId.Trim(), input = updateInput }, "update the project update");
+
+        return new ProjectUpdateResponse(payload.ProjectUpdate);
+    }
+
     [Action("Get project", Description = "Get a project with its status, labels, teams, lead, members, start and target dates and associated issues.")]
     public async Task<GetProjectResponse> GetProject([ActionParameter] ProjectIdentifier input)
     {
