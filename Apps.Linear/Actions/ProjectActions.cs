@@ -22,30 +22,26 @@ public class ProjectActions(InvocationContext invocationContext) : Invocable(inv
         InputValidator.ValidateRequired(project.ProjectId, "Project ID");
         InputValidator.ValidateRequired(input.Body, "Body");
 
+        if (!string.IsNullOrWhiteSpace(input.Health) && input.Health.Trim() is not ("onTrack" or "atRisk" or "offTrack"))
+            throw new PluginMisconfigurationException("'Health' must be one of: onTrack, atRisk or offTrack.");
+
         var currentProject = await Client.ExecuteGraphQl<ProjectDetailsDto>(GraphQlOperations.GetProjectHealth,
             new { id = project.ProjectId.Trim() });
 
         if (currentProject is null)
             throw new PluginMisconfigurationException("The project was not found. Please check 'Project ID'.");
 
-        // Every published update reports health. Omitting it would reset the project to onTrack.
-        if (string.IsNullOrWhiteSpace(currentProject.Health))
-            throw new PluginMisconfigurationException(
-                "This project has no reported health. Set its health in Linear before creating an update so its health can be preserved.");
-
-        var variables = new
+        // Preserve reported health when no value is supplied; otherwise let Linear apply its native default.
+        var health = string.IsNullOrWhiteSpace(input.Health) ? currentProject.Health : input.Health;
+        var updateInput = new Dictionary<string, object?>
         {
-            input = new
-            {
-                projectId = currentProject.Id,
-                body = input.Body,
-                health = currentProject.Health,
-                isDiffHidden = true
-            }
-        };
+            ["projectId"] = currentProject.Id,
+            ["body"] = input.Body,
+            ["isDiffHidden"] = true
+        }.AddIfNotEmpty("health", health);
 
         var payload = await Client.ExecuteMutation<ProjectUpdatePayloadDto>(GraphQlOperations.CreateProjectUpdate,
-            variables, "create the project update");
+            new { input = updateInput }, "create the project update");
 
         return new ProjectUpdateResponse(payload.ProjectUpdate);
     }

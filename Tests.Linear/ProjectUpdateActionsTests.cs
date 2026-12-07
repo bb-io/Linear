@@ -7,6 +7,7 @@ using Apps.Linear.Models.Identifiers;
 using Apps.Linear.Models.Requests;
 using Blackbird.Applications.Sdk.Common.Dynamic;
 using Blackbird.Applications.Sdk.Common.Exceptions;
+using Newtonsoft.Json.Linq;
 using Tests.Linear.Base;
 
 namespace Tests.Linear;
@@ -51,6 +52,22 @@ public class ProjectUpdateActionsTests : TestBase
 
     private readonly List<string> createdProjectIds = [];
     private readonly List<string> createdUpdateIds = [];
+
+    [TestMethod]
+    public async Task CreateProjectUpdate_ApiSchema_AllowsOmittedHealth()
+    {
+        const string query = """
+            query {
+                result: __type(name: "ProjectUpdateCreateInput") {
+                    inputFields { name type { kind name } }
+                }
+            }
+            """;
+        var schema = await new LinearClient(Creds).ExecuteGraphQl<JObject>(query);
+        var health = schema["inputFields"]!.Single(x => x["name"]!.Value<string>() == "health");
+        Assert.AreEqual("ENUM", health["type"]!["kind"]!.Value<string>());
+        Assert.AreEqual("ProjectUpdateHealthType", health["type"]!["name"]!.Value<string>());
+    }
 
     [TestCleanup]
     public async Task DeleteTestProjectsAndArchiveUpdates()
@@ -99,10 +116,10 @@ public class ProjectUpdateActionsTests : TestBase
     }
 
     [DataTestMethod]
-    [DataRow("onTrack")]
-    [DataRow("atRisk")]
-    [DataRow("offTrack")]
-    public async Task CreateProjectUpdate_WithMarkdown_PreservesHealthAndHidesDiff(string health)
+    [DataRow("onTrack", null)]
+    [DataRow("atRisk", "")]
+    [DataRow("offTrack", "   ")]
+    public async Task CreateProjectUpdate_WithMarkdown_PreservesHealthAndHidesDiff(string health, string? omittedHealth)
     {
         var client = new LinearClient(Creds);
         var projectId = await CreateTestProject();
@@ -117,7 +134,8 @@ public class ProjectUpdateActionsTests : TestBase
             """;
 
         var result = await new ProjectActions(InvocationContext).CreateProjectUpdate(
-            new ProjectIdentifier { ProjectId = $" {projectId} " }, new ProjectUpdateBodyRequest { Body = body });
+            new ProjectIdentifier { ProjectId = $" {projectId} " },
+            new ProjectUpdateBodyRequest { Body = body, Health = omittedHealth });
         createdUpdateIds.Add(result.ProjectUpdateId);
 
         Assert.IsFalse(string.IsNullOrWhiteSpace(result.ProjectUpdateId));
@@ -137,26 +155,58 @@ public class ProjectUpdateActionsTests : TestBase
         Assert.AreEqual(health, project.Health);
     }
 
-    [TestMethod]
-    public async Task CreateProjectUpdate_WithoutReportedHealth_RejectsBeforeApiDefaultCanChangeHealth()
+    [DataTestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task CreateProjectUpdate_WithoutReportedHealth_UsesApiDefault(string? omittedHealth)
     {
         var client = new LinearClient(Creds);
         var projectId = await CreateTestProject();
         var before = await client.ExecuteGraphQl<ProjectDetailsDto>(GraphQlOperations.GetProjectHealth, new { id = projectId });
         Assert.IsNull(before.Health);
 
-        var error = await Assert.ThrowsExceptionAsync<PluginMisconfigurationException>(() => new ProjectActions(InvocationContext)
-            .CreateProjectUpdate(new ProjectIdentifier { ProjectId = projectId }, new ProjectUpdateBodyRequest { Body = "Note" }));
-        StringAssert.Contains(error.Message, "no reported health");
+        var result = await new ProjectActions(InvocationContext).CreateProjectUpdate(
+            new ProjectIdentifier { ProjectId = projectId },
+            new ProjectUpdateBodyRequest { Body = "Note", Health = omittedHealth });
+        createdUpdateIds.Add(result.ProjectUpdateId);
 
-        var after = await client.ExecuteGraphQl<ProjectDetailsDto>(GraphQlOperations.GetProjectHealth, new { id = projectId });
-        Assert.IsNull(after.Health);
-
-        // Confirm the API behavior that the action's health guard prevents.
-        var defaulted = await CreateSeedUpdate(new { projectId, body = "Testing the API health default" });
-        Assert.AreEqual("onTrack", defaulted.Health);
+        Assert.AreEqual("onTrack", result.Health);
+        Assert.IsTrue(result.IsDiffHidden);
+        var stored = await client.ExecuteGraphQl<ProjectUpdateDto>(GetUpdate, new { id = result.ProjectUpdateId });
+        Assert.AreEqual("onTrack", stored.Health);
         var defaultedProject = await client.ExecuteGraphQl<ProjectDetailsDto>(GraphQlOperations.GetProjectHealth, new { id = projectId });
         Assert.AreEqual("onTrack", defaultedProject.Health);
+    }
+
+    [DataTestMethod]
+    [DataRow(null, "onTrack")]
+    [DataRow(null, "atRisk")]
+    [DataRow(null, "offTrack")]
+    [DataRow("offTrack", "onTrack")]
+    [DataRow("onTrack", "atRisk")]
+    [DataRow("atRisk", "offTrack")]
+    [DataRow("onTrack", " offTrack ")]
+    public async Task CreateProjectUpdate_WithExplicitHealth_UsesSuppliedHealth(string? initialHealth, string health)
+    {
+        var client = new LinearClient(Creds);
+        var projectId = await CreateTestProject();
+        if (initialHealth is not null)
+            await CreateSeedUpdate(new { projectId, body = "Initial health", health = initialHealth });
+
+        var result = await new ProjectActions(InvocationContext).CreateProjectUpdate(
+            new ProjectIdentifier { ProjectId = projectId },
+            new ProjectUpdateBodyRequest { Body = "Explicit health", Health = health });
+        createdUpdateIds.Add(result.ProjectUpdateId);
+
+        Assert.AreEqual(health.Trim(), result.Health);
+        Assert.AreEqual(projectId, result.ProjectId);
+        Assert.AreEqual("Explicit health", result.Body);
+        Assert.IsTrue(result.IsDiffHidden);
+        var stored = await client.ExecuteGraphQl<ProjectUpdateDto>(GetUpdate, new { id = result.ProjectUpdateId });
+        Assert.AreEqual(health.Trim(), stored.Health);
+        var project = await client.ExecuteGraphQl<ProjectDetailsDto>(GraphQlOperations.GetProjectHealth, new { id = projectId });
+        Assert.AreEqual(health.Trim(), project.Health);
     }
 
     [DataTestMethod]
