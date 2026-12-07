@@ -202,6 +202,23 @@ public static class GraphQlOperations
         }
         """;
 
+    public const string GetProjectLabel = $$"""
+        query($id: String!) {
+            result: projectLabel(id: $id) { {{GraphQlFields.ProjectLabel}} }
+        }
+        """;
+
+    public const string SearchProjectLabelChildren = $$"""
+        query($id: String!, $first: Int, $after: String) {
+            result: projectLabel(id: $id) {
+                connection: children(first: $first, after: $after) {
+                    nodes { {{GraphQlFields.ProjectLabel}} }
+                    pageInfo { hasNextPage endCursor }
+                }
+            }
+        }
+        """;
+
     public const string GetUser = $$"""
         query($id: String!) {
             result: user(id: $id) { {{GraphQlFields.User}} }

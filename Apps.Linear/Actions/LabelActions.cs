@@ -14,6 +14,27 @@ namespace Apps.Linear.Actions;
 [ActionList("Labels")]
 public class LabelActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
+    [Action("Get project label group", Description = "Retrieves a project label group and its associated labels.")]
+    public async Task<ProjectLabelGroupResponse> GetProjectLabelGroup([ActionParameter] ProjectLabelGroupIdentifier input)
+    {
+        InputValidator.ValidateRequired(input.ProjectLabelGroupId, "Project label group ID");
+
+        var groupId = input.ProjectLabelGroupId.Trim();
+        var group = await Client.ExecuteGraphQl<ProjectLabelDto>(GraphQlOperations.GetProjectLabel, new { id = groupId });
+
+        if (group is null)
+            throw new PluginMisconfigurationException("The project label group was not found. Please check 'Project label group ID'.");
+
+        if (!group.IsGroup)
+            throw new PluginMisconfigurationException("The provided 'Project label group ID' belongs to an individual project label. Please select a project label group.");
+
+        var labels = await Client.Paginate<NestedConnectionDto<ProjectLabelDto>, ProjectLabelDto>(
+            GraphQlOperations.SearchProjectLabelChildren, new Dictionary<string, object?> { ["id"] = groupId },
+            x => x.Connection);
+
+        return new ProjectLabelGroupResponse(group, labels);
+    }
+
     [Action("Add labels to issue", Description = "Add labels to an issue without removing its existing labels.")]
     public Task<IssueResponse> AddLabelsToIssue([ActionParameter] IssueIdentifier issue,
         [ActionParameter] IssueLabelsRequest input)
