@@ -13,6 +13,9 @@ public class ProjectDetailsDto
     [JsonProperty("description")]
     public string? Description { get; set; }
 
+    [JsonProperty("health")]
+    public string? Health { get; set; }
+
     [JsonProperty("url")]
     public string Url { get; set; } = string.Empty;
 

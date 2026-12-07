@@ -2,6 +2,17 @@ namespace Apps.Linear.Constants;
 
 public static class GraphQlFields
 {
+    public const string ProjectUpdate = """
+        id
+        body
+        url
+        health
+        isDiffHidden
+        createdAt
+        updatedAt
+        project { id name }
+        """;
+
     public const string ProjectLabel = """
         id
         name

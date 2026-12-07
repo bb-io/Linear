@@ -160,6 +160,30 @@ public static class GraphQlOperations
         }
         """;
 
+    public const string GetProjectHealth = """
+        query($id: String!) {
+            result: project(id: $id) { id health }
+        }
+        """;
+
+    public const string CreateProjectUpdate = $$"""
+        mutation($input: ProjectUpdateCreateInput!) {
+            result: projectUpdateCreate(input: $input) {
+                success
+                projectUpdate { {{GraphQlFields.ProjectUpdate}} }
+            }
+        }
+        """;
+
+    public const string UpdateProjectUpdate = $$"""
+        mutation($id: String!, $input: ProjectUpdateUpdateInput!) {
+            result: projectUpdateUpdate(id: $id, input: $input) {
+                success
+                projectUpdate { {{GraphQlFields.ProjectUpdate}} }
+            }
+        }
+        """;
+
     public const string SearchProjects = $$"""
         query($filter: ProjectFilter, $first: Int, $after: String) {
             result: projects(filter: $filter, first: $first, after: $after) {
