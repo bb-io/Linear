@@ -9,4 +9,19 @@ public class ProjectLabelDto
 
     [JsonProperty("name")]
     public string Name { get; set; } = string.Empty;
+
+    [JsonProperty("description")]
+    public string? Description { get; set; }
+
+    [JsonProperty("color")]
+    public string Color { get; set; } = string.Empty;
+
+    [JsonProperty("isGroup")]
+    public bool IsGroup { get; set; }
+
+    [JsonProperty("createdAt")]
+    public DateTime CreatedAt { get; set; }
+
+    [JsonProperty("updatedAt")]
+    public DateTime UpdatedAt { get; set; }
 }
