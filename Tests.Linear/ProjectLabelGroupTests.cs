@@ -26,6 +26,93 @@ public class ProjectLabelGroupTests : TestBase
         }
         """;
 
+    private const string CreateProject = """
+        mutation($input: ProjectCreateInput!) {
+            result: projectCreate(input: $input) { success project { id } }
+        }
+        """;
+
+    private const string DeleteProject = """
+        mutation($id: String!) {
+            result: projectDelete(id: $id) { success }
+        }
+        """;
+
+    [DataTestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task GetProjectLabelsInGroup_MissingInputs_ThrowsMisconfiguration(string? id)
+    {
+        var actions = new LabelActions(InvocationContext);
+        await Assert.ThrowsExceptionAsync<PluginMisconfigurationException>(() => actions.GetProjectLabelsInGroup(
+            new ProjectIdentifier { ProjectId = id! }, new ProjectLabelGroupIdentifier { ProjectLabelGroupId = "group" }));
+        await Assert.ThrowsExceptionAsync<PluginMisconfigurationException>(() => actions.GetProjectLabelsInGroup(
+            new ProjectIdentifier { ProjectId = "project" }, new ProjectLabelGroupIdentifier { ProjectLabelGroupId = id! }));
+    }
+
+    [TestMethod]
+    public async Task GetProjectLabelsInGroup_ReturnsOnlyAssignedMatchingLabels_AndPaginates()
+    {
+        var client = new LinearClient(Creds);
+        var createdIds = new List<string>();
+        string? projectId = null;
+
+        async Task<string> CreateLabel(object input)
+        {
+            var result = await client.ExecuteGraphQl<JObject>(CreateProjectLabel, new { input });
+            Assert.IsTrue(result.Value<bool>("success"));
+            var id = result["projectLabel"]!["id"]!.ToString();
+            createdIds.Add(id);
+            return id;
+        }
+
+        try
+        {
+            var suffix = Guid.NewGuid().ToString("N");
+            var groupId = await CreateLabel(new { name = $"Group {suffix}", isGroup = true });
+            var otherGroupId = await CreateLabel(new { name = $"Other {suffix}", isGroup = true });
+            var first = await CreateLabel(new { name = "French", parentId = groupId });
+            var second = await CreateLabel(new { name = "German", parentId = groupId });
+            await CreateLabel(new { name = "Spanish", parentId = groupId });
+            var other = await CreateLabel(new { name = "Other label", parentId = otherGroupId });
+            var teams = await new TeamDataHandler(InvocationContext).GetDataAsync(new DataSourceContext(), CancellationToken.None);
+            var payload = await client.ExecuteMutation<ProjectPayloadDto>(CreateProject,
+                new { input = new { name = $"Label test {suffix}", teamIds = new[] { teams.First().Value }, labelIds = new[] { first, second, other } } },
+                "create the test project");
+            projectId = payload.Project.Id;
+            var actions = new LabelActions(InvocationContext);
+            var project = new ProjectIdentifier { ProjectId = $" {projectId} " };
+            var result = await actions.GetProjectLabelsInGroup(project,
+                new ProjectLabelGroupIdentifier { ProjectLabelGroupId = $" {groupId} " });
+
+            CollectionAssert.AreEquivalent(new[] { first, second }, result.ProjectLabels.Select(x => x.LabelId).ToList());
+            CollectionAssert.AreEquivalent(new[] { "French", "German" }, result.LabelNames);
+            foreach (var label in result.ProjectLabels)
+                Assert.IsTrue(result.LabelNames.Contains(label.Name));
+
+            var pages = await client.Paginate<NestedConnectionDto<ProjectLabelDto>, ProjectLabelDto>(
+                GraphQlOperations.SearchAssignedProjectLabels, new Dictionary<string, object?>
+                {
+                    ["id"] = projectId, ["filter"] = new { parent = new { id = new { eq = groupId } } }
+                }, x => x.Connection, 1);
+            CollectionAssert.AreEquivalent(new[] { first, second }, pages.Select(x => x.Id).ToList());
+
+            var emptyGroup = await CreateLabel(new { name = $"Empty {suffix}", isGroup = true });
+            var empty = await actions.GetProjectLabelsInGroup(project,
+                new ProjectLabelGroupIdentifier { ProjectLabelGroupId = emptyGroup });
+            Assert.AreEqual(0, empty.ProjectLabels.Count);
+            Assert.AreEqual(0, empty.LabelNames.Count);
+        }
+        finally
+        {
+            if (projectId is not null)
+                await client.ExecuteMutation<MutationPayloadDto>(DeleteProject, new { id = projectId }, "delete the test project");
+            foreach (var id in createdIds.AsEnumerable().Reverse())
+                await client.ExecuteMutation<MutationPayloadDto>(DeleteProjectLabel, new { id }, "delete the test project label");
+        }
+    }
+
     [DataTestMethod]
     [DataRow("")]
     [DataRow("   ")]

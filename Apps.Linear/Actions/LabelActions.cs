@@ -72,6 +72,29 @@ public class LabelActions(InvocationContext invocationContext) : Invocable(invoc
         };
     }
 
+    [Action("Get project labels in group", Description = "Get the labels of a project that belong to a specific project label group.")]
+    public async Task<ProjectLabelsResponse> GetProjectLabelsInGroup([ActionParameter] ProjectIdentifier project,
+        [ActionParameter] ProjectLabelGroupIdentifier group)
+    {
+        InputValidator.ValidateRequired(project.ProjectId, "Project ID");
+        InputValidator.ValidateRequired(group.ProjectLabelGroupId, "Project label group ID");
+
+        var variables = new Dictionary<string, object?>
+        {
+            ["id"] = project.ProjectId.Trim(),
+            ["filter"] = new { parent = new { id = new { eq = group.ProjectLabelGroupId.Trim() } } }
+        };
+
+        var labels = await Client.Paginate<NestedConnectionDto<ProjectLabelDto>, ProjectLabelDto>(
+            GraphQlOperations.SearchAssignedProjectLabels, variables, x => x.Connection);
+
+        return new()
+        {
+            ProjectLabels = labels.Select(x => new ProjectLabelResponse(x)).ToList(),
+            LabelNames = labels.Select(x => x.Name).ToList()
+        };
+    }
+
     private async Task<IssueResponse> ChangeIssueLabels(IssueIdentifier issue, IssueLabelsRequest input,
         string labelIdsField, string operation)
     {
