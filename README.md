@@ -81,6 +81,7 @@ Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` 
 - **Add labels to issue** adds labels to an issue and keeps its existing labels.
 - **Remove labels from issue** removes labels from an issue and keeps its other labels.
 - **Get issue labels in group** returns the labels of an issue that belong to a label group, for example the labels under **Content Type**.
+- **Get project labels in group** get the labels of a project that belong to a specific project label group.
 
 ## Events
 
