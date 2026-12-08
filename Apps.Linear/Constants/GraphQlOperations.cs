@@ -232,6 +232,17 @@ public static class GraphQlOperations
         }
         """;
 
+    public const string SearchAssignedProjectLabels = $$"""
+        query($id: String!, $filter: ProjectLabelFilter, $first: Int, $after: String) {
+            result: project(id: $id) {
+                connection: labels(filter: $filter, first: $first, after: $after) {
+                    nodes { {{GraphQlFields.ProjectLabel}} }
+                    pageInfo { hasNextPage endCursor }
+                }
+            }
+        }
+        """;
+
     public const string SearchProjectLabelChildren = $$"""
         query($id: String!, $first: Int, $after: String) {
             result: projectLabel(id: $id) {
