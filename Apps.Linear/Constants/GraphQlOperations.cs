@@ -231,6 +231,29 @@ public static class GraphQlOperations
         }
         """;
 
+    public const string AddProjectLabel = """
+        mutation($id: String!, $labelId: String!) {
+            result: projectAddLabel(id: $id, labelId: $labelId) { success }
+        }
+        """;
+
+    public const string GetProjectLabelForAssignment = """
+        query($id: String!) {
+            result: projectLabel(id: $id) { id name isGroup parent { id name groupType } }
+        }
+        """;
+
+    public const string SearchAssignedProjectLabelsForAssignment = """
+        query($id: String!, $first: Int, $after: String) {
+            result: project(id: $id) {
+                connection: labels(first: $first, after: $after) {
+                    nodes { id name isGroup parent { id name groupType } }
+                    pageInfo { hasNextPage endCursor }
+                }
+            }
+        }
+        """;
+
     public const string SearchProjectStatuses = """
         query($first: Int, $after: String) {
             result: projectStatuses(first: $first, after: $after) {

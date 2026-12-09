@@ -42,6 +42,58 @@ public class LabelActions(InvocationContext invocationContext) : Invocable(invoc
         return ChangeIssueLabels(issue, input, "addedLabelIds", "add the labels to the issue");
     }
 
+    [Action("Add labels to project", Description = "Add labels to a project, optionally replacing its existing labels.")]
+    public async Task<ProjectResponse> AddLabelsToProject([ActionParameter] ProjectIdentifier project,
+        [ActionParameter] ProjectLabelsRequest input)
+    {
+        InputValidator.ValidateRequired(project.ProjectId, "Project ID");
+        var labelIds = input.LabelIds?.Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim()).Distinct().ToList() ?? [];
+        if (labelIds.Count == 0)
+            throw new PluginMisconfigurationException("Please select at least one label in 'Label IDs'.");
+
+        var projectId = project.ProjectId.Trim();
+        var keep = input.KeepExistingLabels ?? true;
+        var existing = keep ? await GetAssignedProjectLabels(projectId) : [];
+        var selected = new List<ProjectLabelDto>();
+        foreach (var labelId in labelIds)
+        {
+            var label = await GetProjectLabelForAssignment(labelId);
+            if (label is null || label.IsGroup)
+                throw new PluginMisconfigurationException($"Project label '{labelId}' was not found or is a label group. Please select an individual project label.");
+            selected.Add(label);
+        }
+
+        var conflicts = (keep ? existing.Concat(selected) : selected)
+            .Where(x => x.Parent is not null && x.Parent.GroupType != "multiSelect")
+            .GroupBy(x => x.Parent!.Id)
+            .Any(group => group.Select(x => x.Id).Distinct().Skip(1).Any());
+        if (conflicts)
+            throw new PluginMisconfigurationException("Only one label from a single-select project label group can be assigned. Choose labels that do not conflict with existing labels.");
+
+        if (keep)
+        {
+            var assignedIds = existing.Select(x => x.Id).ToHashSet();
+            foreach (var labelId in labelIds.Where(x => !assignedIds.Contains(x)))
+                await AddProjectLabel(projectId, labelId);
+        }
+        else
+            await ReplaceProjectLabels(projectId, labelIds);
+
+        var updated = await GetProjectForLabels(projectId)
+            ?? throw new PluginApplicationException("Linear did not return the updated project.");
+        var finalLabels = await GetAssignedProjectLabels(projectId);
+        var finalIds = finalLabels.Select(x => x.Id).ToHashSet();
+        if (labelIds.Any(x => !finalIds.Contains(x)) ||
+            (keep && existing.Any(x => !finalIds.Contains(x.Id))) ||
+            (!keep && finalIds.Count != labelIds.Count))
+            throw new PluginApplicationException("The project's labels changed during the update or Linear did not apply all requested labels. Please review the project and retry.");
+        updated.Labels = new ConnectionDto<ProjectLabelDto> { Nodes = finalLabels };
+        return new ProjectResponse(updated);
+    }
+
+   
+
     [Action("Remove labels from issue", Description = "Remove labels from an issue and keep its other labels.")]
     public Task<IssueResponse> RemoveLabelsFromIssue([ActionParameter] IssueIdentifier issue,
         [ActionParameter] IssueLabelsRequest input)
@@ -120,4 +172,24 @@ public class LabelActions(InvocationContext invocationContext) : Invocable(invoc
 
         return new IssueResponse(payload.Issue);
     }
+
+    protected virtual Task<List<ProjectLabelDto>> GetAssignedProjectLabels(string id) =>
+      Client.Paginate<NestedConnectionDto<ProjectLabelDto>, ProjectLabelDto>(
+          GraphQlOperations.SearchAssignedProjectLabelsForAssignment, new Dictionary<string, object?> { ["id"] = id },
+          x => x.Connection);
+
+    protected virtual async Task AddProjectLabel(string id, string labelId) =>
+        await Client.ExecuteMutation<MutationPayloadDto>(GraphQlOperations.AddProjectLabel, new { id, labelId }, "add the label to the project");
+
+    protected virtual async Task ReplaceProjectLabels(string id, List<string> labelIds) =>
+        await Client.ExecuteMutation<ProjectPayloadDto>(GraphQlOperations.UpdateProject,
+            new { id, input = new { labelIds } }, "replace the project labels");
+
+    protected virtual Task<ProjectDetailsDto> GetProjectForLabels(string id) =>
+        Client.ExecuteGraphQl<ProjectDetailsDto>(GraphQlOperations.GetProject, new { id });
+
+    protected virtual Task<ProjectLabelDto> GetProjectLabelForAssignment(string id) =>
+       Client.ExecuteGraphQl<ProjectLabelDto>(GraphQlOperations.GetProjectLabelForAssignment, new { id });
+
+
 }

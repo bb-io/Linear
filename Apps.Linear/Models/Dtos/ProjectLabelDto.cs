@@ -19,6 +19,12 @@ public class ProjectLabelDto
     [JsonProperty("isGroup")]
     public bool IsGroup { get; set; }
 
+    [JsonProperty("parent")]
+    public ProjectLabelDto? Parent { get; set; }
+
+    [JsonProperty("groupType")]
+    public string? GroupType { get; set; }
+
     [JsonProperty("createdAt")]
     public DateTime CreatedAt { get; set; }
 
