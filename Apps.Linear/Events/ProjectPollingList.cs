@@ -24,17 +24,21 @@ public class ProjectPollingList(InvocationContext invocationContext) : Invocable
             throw new PluginMisconfigurationException("Please select at least one status in 'Statuses'.");
 
         var projectId = project.ProjectId.Trim();
-        var check = await Client.ExecuteGraphQl<ProjectIssueStatusCheckDto>(GraphQlOperations.CheckProjectIssueStatuses,
-            new { projectId, statusIds });
+        var check = await CheckProjectIssueStatuses(projectId, statusIds);
         if (check is null)
             throw new PluginApplicationException("Linear did not return the requested project.");
 
         var complete = check.IsComplete();
+        var flyBird = complete && !(request.Memory?.WasComplete ?? false);
         return new()
         {
-            FlyBird = complete,
-            Memory = request.Memory ?? new ProjectIssueStatusMemory(),
-            Result = complete ? new ProjectIssueStatusResult { ProjectId = projectId } : null
+            FlyBird = flyBird,
+            Memory = new ProjectIssueStatusMemory { WasComplete = complete },
+            Result = flyBird ? new ProjectIssueStatusResult { ProjectId = projectId } : null
         };
     }
+
+    protected virtual Task<ProjectIssueStatusCheckDto> CheckProjectIssueStatuses(string projectId, List<string> statusIds) =>
+        Client.ExecuteGraphQl<ProjectIssueStatusCheckDto>(GraphQlOperations.CheckProjectIssueStatuses,
+            new { projectId, statusIds });
 }

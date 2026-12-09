@@ -8,4 +8,7 @@ public class ProjectIssueStatusResult
     public string ProjectId { get; set; } = string.Empty;
 }
 
-public class ProjectIssueStatusMemory;
+public class ProjectIssueStatusMemory
+{
+    public bool WasComplete { get; set; }
+}
