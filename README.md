@@ -63,6 +63,8 @@ Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` 
 
 ### Projects
 
+- **Create project** creates a project.
+- **Add link to project** adds a link to the project's Resources section.
 - **Get project** returns a project's ID, name, description, URL, status, labels, teams, lead, members, start date, target date and all its issues.
 - **Search projects** returns projects filtered by name contains, team, statuses, labels, lead, creation date and target date.
 - **Update project** changes only the fields you fill in: name, description, status, lead, start date and target date.

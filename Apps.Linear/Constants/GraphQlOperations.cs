@@ -2,6 +2,20 @@ namespace Apps.Linear.Constants;
 
 public static class GraphQlOperations
 {
+    public const string CreateProject = $$"""
+        mutation($input: ProjectCreateInput!) {
+            result: projectCreate(input: $input) { success project { {{GraphQlFields.Project}} } }
+        }
+        """;
+
+    public const string CreateProjectLink = """
+        mutation($input: EntityExternalLinkCreateInput!) {
+            result: entityExternalLinkCreate(input: $input) {
+                success entityExternalLink { id label url }
+            }
+        }
+        """;
+
     public const string GetViewer = """
         query {
             result: viewer { id name email }
