@@ -87,11 +87,10 @@ Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` 
 
 ## Events
 
-All events are webhook-based and are set up automatically when you publish the bird. Select a **Team ID** to only receive issues of that team. When it is empty, issues of all public teams trigger the event. Each event returns the same issue details as **Get issue**.
-
 - **On issue created** triggers when an issue is created. Optionally filter by project and labels (the issue must have at least one of the selected labels).
 - **On issue updated** triggers when an issue is updated. Optionally filter by project, a specific issue and **Changed properties**, for example only when the due date changes. The output also contains the names of the changed properties.
 - **On issue status changed** triggers when an issue moves to another status. Optionally filter by project, previous statuses, new statuses and labels. The output also contains the previous status ID and name.
+- **On all issues in project reach statuses** polls a selected project until it has at least one issue and all its visible, non-archived issues are in the selected statuses.
 
 ## Feedback
 

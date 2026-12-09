@@ -2,6 +2,15 @@ namespace Apps.Linear.Constants;
 
 public static class GraphQlOperations
 {
+    public const string CheckProjectIssueStatuses = """
+        query($projectId: String!, $statusIds: [ID!]!) {
+            result: project(id: $projectId) {
+                existingIssues: issues(first: 1) { nodes { id } }
+                blockingIssues: issues(first: 1, filter: { state: { id: { nin: $statusIds } } }) { nodes { id } }
+            }
+        }
+        """;
+
     public const string CreateProject = $$"""
         mutation($input: ProjectCreateInput!) {
             result: projectCreate(input: $input) { success project { {{GraphQlFields.Project}} } }
