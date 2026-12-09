@@ -6,7 +6,7 @@
         <Nullable>enable</Nullable>
         <Product>Linear [Beta]</Product>
         <Description>Linear is a product development tool for planning and tracking issues, projects and cycles across teams.</Description>
-        <Version>1.0.3</Version>
+        <Version>1.0.4</Version>
         <AssemblyName>Apps.Linear</AssemblyName>
     </PropertyGroup>
 

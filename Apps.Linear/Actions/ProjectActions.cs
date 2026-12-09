@@ -15,6 +15,48 @@ namespace Apps.Linear.Actions;
 [ActionList("Projects")]
 public class ProjectActions(InvocationContext invocationContext) : Invocable(invocationContext)
 {
+    [Action("Create project", Description = "Create a project for one or more teams.")]
+    public async Task<ProjectResponse> CreateProject([ActionParameter] CreateProjectRequest input)
+    {
+        InputValidator.ValidateRequired(input.Name, "Name");
+        var teams = input.TeamIds?.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).ToList() ?? [];
+        if (teams.Count == 0)
+            throw new PluginMisconfigurationException("Please add at least one team to 'Team IDs'.");
+        InputValidator.ValidateDateRange(input.StartDate, input.TargetDate, "Start date", "Target date");
+
+        var projectInput = new Dictionary<string, object?> { ["name"] = input.Name.Trim(), ["teamIds"] = teams }
+            .AddIfNotEmpty("description", input.Description)
+            .AddIfNotNull("content", input.Content)
+            .AddIfNotEmpty("statusId", input.StatusId)
+            .AddIfNotEmpty("leadId", input.LeadId)
+            .AddIfNotEmpty("memberIds", input.MemberIds)
+            .AddIfNotNull("startDate", input.StartDate?.ToLinearDate())
+            .AddIfNotNull("targetDate", input.TargetDate?.ToLinearDate())
+            .AddIfNotNull("priority", InputValidator.ParsePriority(input.Priority));
+
+        var payload = await Client.ExecuteMutation<ProjectPayloadDto>(GraphQlOperations.CreateProject,
+            new { input = projectInput }, "create the project");
+        return new ProjectResponse(payload.Project);
+    }
+
+    [Action("Add link to project", Description = "Add an external resource link to a project.")]
+    public async Task<ProjectLinkResponse> AddLinkToProject([ActionParameter] ProjectIdentifier project,
+        [ActionParameter] AddProjectLinkRequest input)
+    {
+        InputValidator.ValidateRequired(project.ProjectId, "Project ID");
+        InputValidator.ValidateRequired(input.Url, "URL");
+        InputValidator.ValidateRequired(input.Title, "Title");
+        if (!Uri.TryCreate(input.Url.Trim(), UriKind.Absolute, out var url) ||
+            (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
+            throw new PluginMisconfigurationException("'URL' must be an absolute HTTP or HTTPS URL.");
+
+        var projectId = project.ProjectId.Trim();
+        var payload = await Client.ExecuteMutation<EntityExternalLinkPayloadDto>(GraphQlOperations.CreateProjectLink,
+            new { input = new { projectId, url = input.Url.Trim(), label = input.Title.Trim() } }, "add the link to the project");
+        var link = payload.EntityExternalLink ?? throw new PluginApplicationException("Linear did not return the created link.");
+        return new ProjectLinkResponse { LinkId = link.Id, Title = link.Label, Url = link.Url, ProjectId = projectId };
+    }
+
     [Action("Create project update", Description = "Publishes a new project update in Linear with Markdown content.")]
     public async Task<ProjectUpdateResponse> CreateProjectUpdate([ActionParameter] ProjectIdentifier project,
         [ActionParameter] ProjectUpdateBodyRequest input)
