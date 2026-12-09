@@ -6,7 +6,7 @@ namespace Apps.Linear.Events.Models;
 
 public class ProjectIssueStatusInput
 {
-    [Display("Statuses", Description = "Select acceptable issue statuses for each team in the project.")]
+    [Display("Statuses")]
     [DataSource(typeof(WorkflowStateDataHandler))]
     public IEnumerable<string> StatusIds { get; set; } = [];
 }
