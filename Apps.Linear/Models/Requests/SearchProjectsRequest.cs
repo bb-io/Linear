@@ -18,7 +18,7 @@ public class SearchProjectsRequest
     public IEnumerable<string>? StatusIds { get; set; }
 
     [Display("Label IDs", Description = "Only return projects that have at least one of these labels.")]
-    [DataSource(typeof(ProjectLabelDataHandler))]
+    [DataSource(typeof(ProjectLabelSearchDataHandler))]
     public IEnumerable<string>? LabelIds { get; set; }
 
     [Display("Lead ID")]
