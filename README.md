@@ -81,6 +81,7 @@ Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` 
 
 - **Get project label group** returns a project label group's ID, name, description and all its active child project labels, including their IDs, names, descriptions, hexadecimal colors and creation and update dates.
 - **Add labels to issue** adds labels to an issue and keeps its existing labels.
+- **Add labels to project** adds labels to a project. Keeps existing labels by default.
 - **Remove labels from issue** removes labels from an issue and keeps its other labels.
 - **Get issue labels in group** returns the labels of an issue that belong to a label group, for example the labels under **Content Type**.
 - **Get project labels in group** get the labels of a project that belong to a specific project label group.
