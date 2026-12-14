@@ -48,4 +48,7 @@ public class CreateIssueRequest
     [Display("Status ID", Description = "A status of the selected team. The team's default status is used when empty.")]
     [DataSource(typeof(WorkflowStateDataHandler))]
     public string? StatusId { get; set; }
+
+    [Display("Estimate", Description = "The estimated complexity of the issue in points.")]
+    public double? Estimate { get; set; }
 }
