@@ -61,6 +61,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
             .AddIfNotNull("dueDate", input.DueDate?.ToLinearDate())
             .AddIfNotNull("priority", InputValidator.ParsePriority(input.Priority))
             .AddIfNotEmpty("cycleId", input.CycleId)
+            .AddIfNotNull("estimate", (int?)input.Estimate)
             .AddIfNotEmpty("stateId", input.StatusId);
 
         var payload = await Client.ExecuteMutation<IssuePayloadDto>(GraphQlOperations.CreateIssue, new { input = issueInput },
@@ -152,6 +153,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
             .AddIfNotNull("priority", InputValidator.ParsePriority(input.Priority))
             .AddIfNotEmpty("parentId", input.ParentIssueId)
             .AddIfNotEmpty("projectId", input.ProjectId)
+            .AddIfNotNull("estimate", (int?)input.Estimate)
             .AddIfNotEmpty("cycleId", input.CycleId);
 
         foreach (var field in input.FieldsToClear?.Distinct() ?? [])

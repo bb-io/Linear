@@ -41,6 +41,9 @@ public class UpdateIssueRequest
     [DataSource(typeof(CycleDataHandler))]
     public string? CycleId { get; set; }
 
+    [Display("Estimate", Description = "The estimated complexity of the issue in points.")]
+    public double? Estimate { get; set; }
+
     [Display("Fields to clear", Description = "Remove the current value of these fields from the issue.")]
     [StaticDataSource(typeof(ClearableIssueFieldDataHandler))]
     public IEnumerable<string>? FieldsToClear { get; set; }
