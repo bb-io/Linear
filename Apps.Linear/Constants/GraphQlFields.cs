@@ -32,6 +32,7 @@ public static class GraphQlFields
         priority
         priorityLabel
         dueDate
+        estimate
         createdAt
         updatedAt
         team { id key name }

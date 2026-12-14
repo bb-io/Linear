@@ -20,6 +20,7 @@ public class IssueResponse
         TeamName = issue.Team?.Name;
         StatusId = issue.State?.Id;
         StatusName = issue.State?.Name;
+        Estimate = issue.Estimate;
         LabelIds = issue.Labels?.Nodes.Select(x => x.Id).ToList() ?? [];
         LabelNames = issue.Labels?.Nodes.Select(x => x.Name).ToList() ?? [];
         ParentIssueId = issue.Parent?.Id;
@@ -67,6 +68,7 @@ public class IssueResponse
 
     [Display("Status name")]
     public string? StatusName { get; set; }
+    public double? Estimate { get; set; }
 
     [Display("Label IDs")]
     public List<string> LabelIds { get; set; } = [];

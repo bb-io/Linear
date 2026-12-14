@@ -36,6 +36,9 @@ public class IssueDto
 
     [JsonProperty("team")]
     public TeamDto? Team { get; set; }
+    
+    [JsonProperty("estimate")]
+    public double? Estimate { get; set; }
 
     [JsonProperty("state")]
     public WorkflowStateDto? State { get; set; }
