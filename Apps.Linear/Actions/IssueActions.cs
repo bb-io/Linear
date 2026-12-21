@@ -31,7 +31,8 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
     [Action("Search issues", Description = "Search issues by team, project, parent, status, labels, assignee, priority, title and creation or update dates.")]
     public async Task<SearchIssuesResponse> SearchIssues([ActionParameter] SearchIssuesRequest input)
     {
-        var filter = CreateSearchIssuesFilter(input);
+        var labelIds = await LabelResolver.ResolveLabelIds(input.LabelIds, input.LabelNames);
+        var filter = CreateSearchIssuesFilter(input, labelIds);
         var variables = new Dictionary<string, object?> { ["filter"] = filter };
 
         var issues = await Client.Paginate<IssueDto>(GraphQlOperations.SearchIssues, variables);
@@ -48,6 +49,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
         InputValidator.ValidateRequired(input.TeamId, "Team ID");
         InputValidator.ValidateRequired(input.Title, "Title");
 
+        var labelIds = await LabelResolver.ResolveLabelIds(input.LabelIds, input.LabelNames, input.TeamId);
         var issueInput = new Dictionary<string, object?>
             {
                 ["teamId"] = input.TeamId.Trim(),
@@ -56,7 +58,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
             .AddIfNotNull("description", string.IsNullOrWhiteSpace(input.Description) ? null : input.Description)
             .AddIfNotEmpty("projectId", input.ProjectId)
             .AddIfNotEmpty("parentId", input.ParentIssueId)
-            .AddIfNotEmpty("labelIds", input.LabelIds)
+            .AddIfNotEmpty("labelIds", labelIds)
             .AddIfNotEmpty("assigneeId", input.AssigneeId)
             .AddIfNotNull("dueDate", input.DueDate?.ToLinearDate())
             .AddIfNotNull("priority", InputValidator.ParsePriority(input.Priority))
@@ -93,7 +95,8 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
         return new IssueResponse(payload.Issue);
     }
 
-    private static Dictionary<string, object?> CreateSearchIssuesFilter(SearchIssuesRequest input)
+    private static Dictionary<string, object?> CreateSearchIssuesFilter(SearchIssuesRequest input,
+        List<string> resolvedLabelIds)
     {
         InputValidator.ValidateDateRange(input.CreatedAfter, input.CreatedBefore, "Created after", "Created before");
         InputValidator.ValidateDateRange(input.UpdatedAfter, input.UpdatedBefore, "Updated after", "Updated before");
@@ -116,7 +119,7 @@ public class IssueActions(InvocationContext invocationContext) : Invocable(invoc
         if (statusIds.Count > 0)
             filter["state"] = new { id = statusIds };
 
-        var labelIds = new Dictionary<string, object?>().AddIfNotEmpty("in", input.LabelIds);
+        var labelIds = new Dictionary<string, object?>().AddIfNotEmpty("in", resolvedLabelIds);
         if (labelIds.Count > 0)
             filter["labels"] = new { some = new { id = labelIds } };
 

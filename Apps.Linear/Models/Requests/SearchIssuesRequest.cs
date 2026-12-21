@@ -28,6 +28,9 @@ public class SearchIssuesRequest
     [DataSource(typeof(LabelDataHandler))]
     public IEnumerable<string>? LabelIds { get; set; }
 
+    [Display("Label names", Description = "Only return issues that have at least one of these labels, matched ignoring capitalization. Combined with 'Label IDs'.")]
+    public IEnumerable<string>? LabelNames { get; set; }
+
     [Display("Assignee ID")]
     [DataSource(typeof(UserDataHandler))]
     public string? AssigneeId { get; set; }
