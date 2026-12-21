@@ -42,6 +42,16 @@ public class LabelActions(InvocationContext invocationContext) : Invocable(invoc
         return ChangeIssueLabels(issue, input, "addedLabelIds", "add the labels to the issue");
     }
 
+    [Action("Find label by name", Description = "Find an issue label by its name, ignoring capitalization. Returns nothing when no label has that name.")]
+    public async Task<LabelResponse?> FindLabelByName([ActionParameter] FindLabelRequest input)
+    {
+        InputValidator.ValidateRequired(input.LabelName, "Label name");
+
+        var label = await LabelResolver.FindLabel(input.LabelName, input.TeamId);
+
+        return label is null ? null : new LabelResponse(label);
+    }
+
     [Action("Add labels to project", Description = "Add labels to a project, optionally replacing its existing labels.")]
     public async Task<ProjectResponse> AddLabelsToProject([ActionParameter] ProjectIdentifier project,
         [ActionParameter] ProjectLabelsRequest input)
@@ -152,14 +162,10 @@ public class LabelActions(InvocationContext invocationContext) : Invocable(invoc
     {
         InputValidator.ValidateRequired(issue.IssueId, "Issue ID");
 
-        var labelIds = input.LabelIds?
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Select(x => x.Trim())
-            .Distinct()
-            .ToList() ?? [];
+        var labelIds = await LabelResolver.ResolveLabelIds(input.LabelIds, input.LabelNames);
 
         if (labelIds.Count == 0)
-            throw new PluginMisconfigurationException("Please select at least one label in 'Label IDs'.");
+            throw new PluginMisconfigurationException("Please select at least one label in 'Label IDs' or fill in 'Label names'.");
 
         var variables = new
         {

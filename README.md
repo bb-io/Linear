@@ -29,8 +29,8 @@ Before you can connect you need to make sure that:
 ### Issues
 
 - **Get issue** returns an issue's ID, identifier, URL, title, Markdown description, team, status, labels, parent issue, project, cycle, priority, due date, creation and update dates, and the assignee's and creator's ID, name and email. The **Issue ID** input accepts both the issue ID and its identifier, for example `ENG-123`.
-- **Search issues** returns all issues that match every filter you set. Available filters: team, project, parent issue, statuses, labels (an issue matches when it has at least one of the selected labels), assignee, priority, title contains, created after/before, updated after/before and **Created in the last hours**. Leave all filters empty to return every issue in the workspace.
-- **Create issue** creates an issue in the selected team. **Team ID** and **Title** are required. Optionally set a Markdown description, project, parent issue, labels, assignee, due date, priority, cycle and status. When no status is set, the team's default status is used.
+- **Search issues** returns all issues that match every filter you set. Available filters: team, project, parent issue, statuses, labels by ID or name (an issue matches when it has at least one of the selected labels), assignee, priority, title contains, created after/before, updated after/before and **Created in the last hours**. Leave all filters empty to return every issue in the workspace.
+- **Create issue** creates an issue in the selected team. **Team ID** and **Title** are required. Optionally set a Markdown description, project, parent issue, labels (by ID or name), assignee, due date, priority, cycle and status. When no status is set, the team's default status is used.
 - **Update issue** changes only the fields you fill in: status, assignee, due date, title, Markdown description, priority, parent issue, project or cycle. To remove a value, select the field in **Fields to clear** (assignee, due date, description, priority, parent issue, project or cycle). A field cannot have a new value and be cleared at the same time.
 
 Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` - Low. In **Search issues**, priority `0` returns issues without a priority.
@@ -80,9 +80,10 @@ Priority values: `0` - No priority, `1` - Urgent, `2` - High, `3` - Medium, `4` 
 ### Labels
 
 - **Get project label group** returns a project label group's ID, name, description and all its active child project labels, including their IDs, names, descriptions, hexadecimal colors and creation and update dates.
-- **Add labels to issue** adds labels to an issue and keeps its existing labels.
+- **Find label by name** finds an issue label by its name, ignoring capitalization, and returns its ID, name and label group. Returns nothing when no label has that name. Optionally limit the search to a team.
+- **Add labels to issue** adds labels to an issue and keeps its existing labels. Select labels in **Label IDs** or type their names in **Label names**. Select labels in **Label IDs** or type their names in **Label names**.
 - **Add labels to project** adds labels to a project. Keeps existing labels by default.
-- **Remove labels from issue** removes labels from an issue and keeps its other labels.
+- **Remove labels from issue** removes labels from an issue and keeps its other labels. Accepts **Label IDs** and **Label names**. Accepts **Label IDs** and **Label names**.
 - **Get issue labels in group** returns the labels of an issue that belong to a label group, for example the labels under **Content Type**.
 - **Get project labels in group** get the labels of a project that belong to a specific project label group.
 

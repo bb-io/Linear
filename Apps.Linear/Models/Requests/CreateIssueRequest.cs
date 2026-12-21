@@ -30,6 +30,9 @@ public class CreateIssueRequest
     [DataSource(typeof(LabelDataHandler))]
     public IEnumerable<string>? LabelIds { get; set; }
 
+    [Display("Label names", Description = "Names of labels, matched ignoring capitalization. Combined with 'Label IDs'.")]
+    public IEnumerable<string>? LabelNames { get; set; }
+
     [Display("Assignee ID")]
     [DataSource(typeof(UserDataHandler))]
     public string? AssigneeId { get; set; }
