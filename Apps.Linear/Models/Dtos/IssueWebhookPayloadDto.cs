@@ -14,6 +14,9 @@ public class IssueWebhookPayloadDto
     [JsonProperty("data")]
     public IssueWebhookDataDto? Data { get; set; }
 
+    [JsonProperty("actor")]
+    public IssueWebhookActorDto? Actor { get; set; }
+
     [JsonProperty("updatedFrom")]
     public JObject? UpdatedFrom { get; set; }
 }

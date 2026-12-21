@@ -93,7 +93,7 @@ public class IssueWebhookList(InvocationContext invocationContext) : Invocable(i
             ? null
             : await Client.ExecuteGraphQl<WorkflowStateDto>(GraphQlOperations.GetWorkflowState, new { id = previousStatusId });
 
-        return Fire(new IssueStatusChangedResponse(issue, previousStatus));
+        return Fire(new IssueStatusChangedResponse(issue, previousStatus, payload.Actor));
     }
 
     private static IssueWebhookPayloadDto DeserializePayload(WebhookRequest webhookRequest)
