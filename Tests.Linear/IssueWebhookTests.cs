@@ -146,6 +146,45 @@ public class IssueWebhookTests : TestBase
     }
 
     [TestMethod]
+    public async Task OnIssueStatusChanged_WithActor_ReturnsChangedByUser()
+    {
+        var webhooks = new IssueWebhookList(InvocationContext);
+        var issue = await CreateTestIssue();
+        var updatedFrom = new Dictionary<string, object?> { ["stateId"] = Guid.NewGuid().ToString() };
+        var actor = new { id = "user-id", type = "user", name = "Test User", email = "test@example.com", url = "https://linear.app/profiles/test" };
+
+        var response = await webhooks.OnIssueStatusChanged(CreateRequest("update", issue, updatedFrom, actor),
+            new WebhookTeamInput(), new IssueStatusChangedFilters());
+
+        PrintJsonResult(response.Result);
+        Assert.AreEqual("user-id", response.Result?.ChangedById);
+        Assert.AreEqual("user", response.Result?.ChangedByType);
+        Assert.AreEqual("Test User", response.Result?.ChangedByName);
+        Assert.AreEqual("test@example.com", response.Result?.ChangedByEmail);
+    }
+
+    [TestMethod]
+    public async Task OnIssueStatusChanged_NullOrIncompleteActor_DoesNotThrow()
+    {
+        var webhooks = new IssueWebhookList(InvocationContext);
+        var issue = await CreateTestIssue();
+        var updatedFrom = new Dictionary<string, object?> { ["stateId"] = Guid.NewGuid().ToString() };
+
+        var noActor = await webhooks.OnIssueStatusChanged(CreateRequest("update", issue, updatedFrom, null),
+            new WebhookTeamInput(), new IssueStatusChangedFilters());
+        var integrationActor = await webhooks.OnIssueStatusChanged(
+            CreateRequest("update", issue, updatedFrom, new { id = "integration-id", type = "integration" }),
+            new WebhookTeamInput(), new IssueStatusChangedFilters());
+
+        Assert.IsNotNull(noActor.Result);
+        Assert.IsNull(noActor.Result.ChangedById);
+        Assert.IsNull(noActor.Result.ChangedByEmail);
+        Assert.AreEqual("integration-id", integrationActor.Result?.ChangedById);
+        Assert.IsNull(integrationActor.Result?.ChangedByName);
+        Assert.IsNull(integrationActor.Result?.ChangedByEmail);
+    }
+
+    [TestMethod]
     public async Task OnIssueStatusChanged_StatusNotChangedOrOtherNewStatus_ReturnsPreflight()
     {
         var webhooks = new IssueWebhookList(InvocationContext);
@@ -163,12 +202,13 @@ public class IssueWebhookTests : TestBase
     }
 
     private static WebhookRequest CreateRequest(string action, IssueResponse issue,
-        Dictionary<string, object?>? updatedFrom = null)
+        Dictionary<string, object?>? updatedFrom = null, object? actor = null)
     {
         var payload = new
         {
             action,
             type = "Issue",
+            actor,
             data = new
             {
                 id = issue.IssueId,
