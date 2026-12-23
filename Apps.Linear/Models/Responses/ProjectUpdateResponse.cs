@@ -19,6 +19,9 @@ public class ProjectUpdateResponse
         CreatedAt = update.CreatedAt;
         UpdatedAt = update.UpdatedAt;
         ProjectId = update.Project.Id;
+        ProjectName = update.Project.Name;
+        AuthorId = update.User?.Id;
+        AuthorName = update.User?.Name;
     }
 
     [Display("Project update ID")]
@@ -44,4 +47,13 @@ public class ProjectUpdateResponse
 
     [Display("Project ID")]
     public string ProjectId { get; set; } = string.Empty;
+
+    [Display("Project name")]
+    public string? ProjectName { get; set; }
+
+    [Display("Author ID")]
+    public string? AuthorId { get; set; }
+
+    [Display("Author name")]
+    public string? AuthorName { get; set; }
 }
