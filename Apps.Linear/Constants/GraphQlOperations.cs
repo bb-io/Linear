@@ -207,6 +207,20 @@ public static class GraphQlOperations
         }
         """;
 
+    public const string SearchProjectUpdates = $$"""
+    query($filter: ProjectUpdateFilter, $first: Int, $after: String) {
+        result: projectUpdates(
+            filter: $filter,
+            first: $first,
+            after: $after,
+            orderBy: createdAt
+        ) {
+            nodes { {{GraphQlFields.ProjectUpdate}} }
+            pageInfo { hasNextPage endCursor }
+        }
+    }
+    """;
+
     public const string SearchProjects = $$"""
         query($filter: ProjectFilter, $first: Int, $after: String) {
             result: projects(filter: $filter, first: $first, after: $after) {

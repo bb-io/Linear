@@ -107,6 +107,62 @@ public class ProjectActions(InvocationContext invocationContext) : Invocable(inv
         return new ProjectUpdateResponse(payload.ProjectUpdate);
     }
 
+    [Action("Search project updates", Description = "Search project updates by project, text and creation date. Returns the newest updates first by default.")]
+    public async Task<SearchProjectUpdatesResponse> SearchProjectUpdates(
+    [ActionParameter] ProjectIdentifier project,
+    [ActionParameter] SearchProjectUpdatesRequest input)
+    {
+        InputValidator.ValidateRequired(project.ProjectId, "Project ID");
+        InputValidator.ValidatePositive(input.Limit, "Limit");
+        InputValidator.ValidateDateRange(
+            input.CreatedAfter,
+            input.CreatedBefore,
+            "Created after",
+            "Created before");
+
+        var filter = new Dictionary<string, object?>()
+            .AddIdFilter("project", project.ProjectId)
+            .AddDateRangeFilter(
+                "createdAt",
+                input.CreatedAfter,
+                input.CreatedBefore);
+
+        var variables = new Dictionary<string, object?>
+        {
+            ["filter"] = filter
+        };
+
+        var updates = await Client.Paginate<ProjectUpdateDto>(
+            GraphQlOperations.SearchProjectUpdates,
+            variables);
+
+        IEnumerable<ProjectUpdateDto> results = updates;
+
+        if (!string.IsNullOrWhiteSpace(input.TextContains))
+        {
+            var text = input.TextContains.Trim();
+
+            results = results.Where(x =>
+                x.Body?.Contains(
+                    text,
+                    StringComparison.OrdinalIgnoreCase) == true);
+        }
+
+        results = input.OldestFirst == true
+            ? results.OrderBy(x => x.CreatedAt)
+            : results.OrderByDescending(x => x.CreatedAt);
+
+        if (input.Limit.HasValue)
+            results = results.Take(input.Limit.Value);
+
+        return new SearchProjectUpdatesResponse
+        {
+            ProjectUpdates = results
+                .Select(x => new ProjectUpdateResponse(x))
+                .ToList()
+        };
+    }
+
     [Action("Get project", Description = "Get a project with its status, labels, teams, lead, members, start and target dates and associated issues.")]
     public async Task<GetProjectResponse> GetProject([ActionParameter] ProjectIdentifier input)
     {

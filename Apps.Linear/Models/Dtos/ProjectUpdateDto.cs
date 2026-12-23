@@ -27,4 +27,7 @@ public class ProjectUpdateDto
 
     [JsonProperty("project")]
     public ProjectDto Project { get; set; } = new();
+
+    [JsonProperty("user")]
+    public UserDto? User { get; set; }
 }

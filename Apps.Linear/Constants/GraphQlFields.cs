@@ -2,7 +2,7 @@ namespace Apps.Linear.Constants;
 
 public static class GraphQlFields
 {
-    public const string ProjectUpdate = """
+        public const string ProjectUpdate = """
         id
         body
         url
@@ -11,6 +11,7 @@ public static class GraphQlFields
         createdAt
         updatedAt
         project { id name }
+        user { id name }
         """;
 
     public const string ProjectLabel = """
